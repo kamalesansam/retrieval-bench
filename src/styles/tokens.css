@@ -1,0 +1,153 @@
+/*
+  House tokens for Sam's project demos. Copy this file into each demo unchanged.
+  Every colour, size and space in a demo comes from here.
+  Fonts: import "@fontsource/ibm-plex-sans/400.css", "@fontsource/ibm-plex-sans/600.css"
+  and "@fontsource/ibm-plex-mono/400.css" from the entry script. No other weights.
+*/
+
+:root {
+  /* colour */
+  --paper: #f3f1ea;        /* page background */
+  --panel: #e9e6dc;        /* grouped content, table headers */
+  --line: #cfcabd;         /* hairlines and borders */
+  --ink: #1b1b18;          /* primary text, 15.3:1 on paper */
+  --ink-2: #4d4b44;        /* secondary text, 7.7:1 on paper, 7.0:1 on panel */
+  --char: #1f201c;         /* dark sections */
+  --snow: #f4f3ee;         /* text on char, 14.7:1 */
+  --accent: #1d6b47;       /* primary button and focus ring only, 5.7:1 on paper */
+  --accent-strong: #165537;/* primary button hover and press */
+  --accent-ink: #f4f3ee;   /* text on accent, 5.8:1 */
+
+  /* type */
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --text-xs: 0.8125rem;    /* 13 px, the smallest size allowed */
+  --text-sm: 0.875rem;     /* 14 px */
+  --text-md: 1rem;         /* 16 px body */
+  --text-lg: 1.25rem;      /* 20 px */
+  --text-xl: 1.75rem;      /* 28 px */
+  --text-2xl: 2.5rem;      /* 40 px */
+  --leading: 1.5;
+  --leading-tight: 1.15;
+
+  /* space */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+  --s9: 96px;
+
+  /* shape and motion */
+  --radius: 0;
+  --measure: 68ch;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur: 160ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-synthesis: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--text-md) / var(--leading) var(--font-sans);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+  max-width: var(--measure);
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+table,
+output,
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--s5);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: 600 var(--text-md) / 1 var(--font-sans);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+
+.btn:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn-primary:hover {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+  color: var(--accent-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
