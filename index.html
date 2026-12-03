@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>retrieval-bench · BM25 search and retrieval metrics on SQuAD</title>
+    <meta
+      name="description"
+      content="Search the 2,067 passages of the SQuAD v1.1 dev set with a BM25 index written from scratch, and see recall@k, MRR and nDCG measured on all 10,570 dev questions."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="retrieval-bench" />
+    <meta property="og:description" content="BM25 search and retrieval metrics on the SQuAD v1.1 dev set, running in the browser." />
+    <meta property="og:url" content="https://kamalesansam.github.io/retrieval-bench/" />
+    <meta property="og:image" content="https://kamalesansam.github.io/retrieval-bench/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/retrieval-bench/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="https://kamalesansam.github.io/retrieval-bench/" />
+  </head>
+  <body>
+    <header class="wrap masthead">
+      <h1>retrieval-bench</h1>
+      <p class="lede" id="lede">
+        BM25 search over the 2,067 passages of the SQuAD v1.1 dev set, scored on all 10,570 of its questions. Everything
+        below runs in your browser.
+      </p>
+    </header>
+
+    <main class="wrap">
+      <section aria-labelledby="search-title" class="block">
+        <h2 id="search-title" class="visually-hidden">Search</h2>
+        <form id="search" class="search" role="search">
+          <label for="q">Ask a question about the passages</label>
+          <div class="search-row">
+            <input id="q" name="q" type="search" autocomplete="off" spellcheck="false" />
+            <button class="btn btn-primary" type="submit">Search</button>
+          </div>
+        </form>
+        <div class="search-tools">
+          <button class="btn" id="sample" type="button">Try an eval question</button>
+          <span class="hint" id="sample-hint">Loads the 10,570 dev questions, 260 KB</span>
+        </div>
+        <output id="status" class="status" aria-live="polite" for="q"></output>
+        <ol id="results" class="results" aria-label="Ranked passages"></ol>
+      </section>
+
+      <section aria-labelledby="scores-title" class="block">
+        <h2 id="scores-title">How well BM25 finds the right passage</h2>
+        <p class="note" id="scores-note"></p>
+        <div class="table-scroll">
+          <table id="scores">
+            <caption class="visually-hidden">Retrieval metrics on SQuAD v1.1 dev</caption>
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <figure class="chart">
+          <div id="chart"></div>
+          <figcaption id="chart-caption">Recall@k for k from 1 to 20: the share of questions whose source paragraph is in the top k.</figcaption>
+        </figure>
+      </section>
+
+      <section aria-labelledby="how-title" class="block prose">
+        <h2 id="how-title">How it works</h2>
+        <p id="how-data"></p>
+        <p id="how-index"></p>
+        <p>
+          Recall@k is the share of questions whose source paragraph is in the top k. MRR@10 averages one over the rank of
+          that paragraph, counting zero below rank 10. With one relevant passage per question, nDCG@10 is one over
+          log<sub>2</sub>(rank + 1), so it sits between the two.
+        </p>
+        <p>
+          The numbers come from <code>scripts/eval.ts</code>, which writes <code>results/results.json</code>. On every pull
+          request, CI downloads the dataset, checks its SHA-256, re-runs the eval and fails if a single number drifts.
+        </p>
+        <p>
+          Next in the <a href="https://github.com/kamalesansam/retrieval-bench/issues">open issues</a>: dense retrieval
+          with MiniLM embeddings, hybrid fusion tuned on a held-out split, cross-encoder reranking, a failure analysis and
+          an embedding precision study.
+        </p>
+      </section>
+    </main>
+
+    <footer class="wrap footer">
+      <p>
+        <a href="https://github.com/kamalesansam/retrieval-bench">Source on GitHub</a>. Code under MIT.
+        <a href="https://rajpurkar.github.io/SQuAD-explorer/">SQuAD v1.1</a> by Rajpurkar et al., used under
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>; the passage files served here carry
+        the same licence.
+      </p>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

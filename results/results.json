@@ -1,0 +1,58 @@
+{
+  "dataset": {
+    "name": "SQuAD v1.1 dev",
+    "url": "https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v1.1.json",
+    "sha256": "95aa6a52d5d6a735563366753ca50492a658031da74f301ac5238b03966972c9",
+    "licence": "CC BY-SA 4.0",
+    "passages": 2067,
+    "questions": 10570,
+    "articles": 48,
+    "vocabulary": 22950,
+    "avgPassageTokens": 85
+  },
+  "methods": [
+    {
+      "id": "bm25",
+      "label": "BM25",
+      "params": {
+        "k1": 0.9,
+        "b": 0.4
+      },
+      "metrics": {
+        "queries": 10570,
+        "recall": {
+          "1": 0.7546,
+          "5": 0.9102,
+          "10": 0.9377,
+          "20": 0.9587
+        },
+        "mrr10": 0.8218,
+        "ndcg10": 0.8503,
+        "curve": [
+          0.7546,
+          0.8449,
+          0.8771,
+          0.8958,
+          0.9102,
+          0.9184,
+          0.9255,
+          0.9299,
+          0.9333,
+          0.9377,
+          0.9407,
+          0.9439,
+          0.9459,
+          0.9486,
+          0.9511,
+          0.953,
+          0.9548,
+          0.9562,
+          0.9573,
+          0.9587
+        ]
+      }
+    }
+  ],
+  "generatedAt": "2026-12-03",
+  "commit": "ff940d7"
+}
