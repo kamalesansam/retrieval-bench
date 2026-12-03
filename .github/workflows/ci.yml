@@ -1,4 +1,4 @@
-# Runs the checks on every pull request. Adapt the steps to the project's stack.
+# Runs the checks on every pull request: types, unit tests, the data build and the eval check.
 name: CI
 
 on:
@@ -19,7 +19,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run lint --if-present
-      - run: npm run typecheck --if-present
+      - run: npm run typecheck
       - run: npm test
+      - name: Build the corpus from the checksummed SQuAD release
+        run: npm run data
+      - name: Re-run the eval and compare with results/results.json
+        run: npm run eval:check
       - run: npm run build
