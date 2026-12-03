@@ -3,93 +3,312 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>retrieval-bench · BM25 search and retrieval metrics on SQuAD</title>
+    <title>retrieval-bench: a search engine measured on {{questions}} questions</title>
     <meta
       name="description"
-      content="Search the 2,067 passages of the SQuAD v1.1 dev set with a BM25 index written from scratch, and see recall@k, MRR and nDCG measured on all 10,570 dev questions."
+      content="Ask a question and get the right paragraph back. A search engine written from scratch, running in your browser and scored on {{questions}} test questions."
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="retrieval-bench" />
-    <meta property="og:description" content="BM25 search and retrieval metrics on the SQuAD v1.1 dev set, running in the browser." />
+    <meta
+      property="og:description"
+      content="A search engine written from scratch, scored on {{questions}} test questions. Try it in your browser."
+    />
     <meta property="og:url" content="https://kamalesansam.github.io/retrieval-bench/" />
     <meta property="og:image" content="https://kamalesansam.github.io/retrieval-bench/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="/retrieval-bench/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#1d2126" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <link rel="canonical" href="https://kamalesansam.github.io/retrieval-bench/" />
+    <link rel="stylesheet" href="/src/styles/app.css" />
   </head>
   <body>
-    <header class="wrap masthead">
-      <h1>retrieval-bench</h1>
-      <p class="lede" id="lede">
-        BM25 search over the 2,067 passages of the SQuAD v1.1 dev set, scored on all 10,570 of its questions. Everything
-        below runs in your browser.
-      </p>
+    <a class="btn-primary skip" href="#q">Skip to the search</a>
+
+    <header class="band band-dark top">
+      <nav class="topbar" aria-label="Site">
+        <a class="textbtn" href="/retrieval-bench/">retrieval-bench</a>
+        <a class="textbtn" href="https://github.com/kamalesansam/retrieval-bench">Source on GitHub</a>
+      </nav>
     </header>
 
-    <main class="wrap">
-      <section aria-labelledby="search-title" class="block">
-        <h2 id="search-title" class="visually-hidden">Search</h2>
-        <form id="search" class="search" role="search">
-          <label for="q">Ask a question about the passages</label>
-          <div class="search-row">
-            <input id="q" name="q" type="search" autocomplete="off" spellcheck="false" />
-            <button class="btn btn-primary" type="submit">Search</button>
+    <main>
+      <section class="band band-dark hero" aria-labelledby="hero-title">
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <h1 id="hero-title">Ask a question. <br />Get the right <span class="keep">paragraph back.</span></h1>
+            <p class="standfirst">
+              A search engine written from scratch, running in your browser. On {{questions}} test questions it puts the
+              right paragraph in its top ten {{r10}} of the time.
+            </p>
           </div>
-        </form>
-        <div class="search-tools">
-          <button class="btn" id="sample" type="button">Try an eval question</button>
-          <span class="hint" id="sample-hint">Loads the 10,570 dev questions, 260 KB</span>
+
+          <div class="demo" id="demo">
+            <form id="search" class="search" role="search">
+              <label for="q">Ask about any of {{articles}} Wikipedia articles</label>
+              <div class="search-row">
+                <input id="q" name="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+                <button class="btn-primary" type="submit">Search</button>
+              </div>
+            </form>
+            <p id="status" class="status" role="status"></p>
+            <ol id="hits" class="hits" aria-label="Ranked paragraphs"></ol>
+            <div class="demo-tools">
+              <div class="links">
+                <button class="textbtn" id="more" type="button" disabled>Show the top ten</button>
+              </div>
+              <div class="links">
+                <button class="textbtn" id="sample" type="button">Try a test question</button>
+                <button class="textbtn" id="miss" type="button">Show one it misses</button>
+              </div>
+            </div>
+            <p class="small" id="sample-hint" role="status">The test questions load on request, 260 KB.</p>
+            <details class="disclosure">
+              <summary><span>See the {{articles}} articles</span><span class="plus" aria-hidden="true"></span></summary>
+              <p class="small" id="article-list">The list appears when the paragraphs have loaded.</p>
+            </details>
+            <noscript><p class="small">The live search needs JavaScript. The numbers on this page do not.</p></noscript>
+          </div>
         </div>
-        <output id="status" class="status" aria-live="polite" for="q"></output>
-        <ol id="results" class="results" aria-label="Ranked passages"></ol>
       </section>
 
-      <section aria-labelledby="scores-title" class="block">
-        <h2 id="scores-title">How well BM25 finds the right passage</h2>
-        <p class="note" id="scores-note"></p>
-        <div class="table-scroll">
-          <table id="scores">
-            <caption class="visually-hidden">Retrieval metrics on SQuAD v1.1 dev</caption>
-            <thead></thead>
-            <tbody></tbody>
-          </table>
+      <section class="band band-light" aria-labelledby="proof-title">
+        <div class="split">
+          <div class="split-head">
+            <h2 id="proof-title">In the top five, nine times in ten.</h2>
+            <p>
+              Each test question was written from one paragraph. The test asks one thing: does the search bring that
+              paragraph back, and how high?
+            </p>
+            <dl class="ladder">
+              <div>
+                <dt>Came back first</dt>
+                <dd>{{r1}}</dd>
+              </div>
+              <div>
+                <dt>In the top five</dt>
+                <dd>{{r5}}</dd>
+              </div>
+              <div>
+                <dt>In the top ten</dt>
+                <dd>{{r10}}</dd>
+              </div>
+              <div>
+                <dt>In the top twenty</dt>
+                <dd>{{r20}}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="split-body">
+            <figure class="field-figure">
+              <div class="field-box">
+                <canvas
+                  id="field"
+                  style="--marks: {{questionsRaw}}"
+                  role="img"
+                  aria-label="{{questions}} marks, one for each test question. {{nFirst}} came back first, {{nTop}} more were in the top ten and {{nMiss}} missed the top ten."
+                ></canvas>
+              </div>
+              <figcaption>
+                <p>Each mark is one of the {{questions}} test questions, in the order the test set lists them.</p>
+                <ul class="legend">
+                  <li><span class="mark mark-first" aria-hidden="true"></span>Came back first: <span class="num">{{nFirst}}</span></li>
+                  <li><span class="mark mark-top" aria-hidden="true"></span>In the top ten: <span class="num">{{nTop}}</span></li>
+                  <li><span class="mark mark-miss" aria-hidden="true"></span>Missed the top ten: <span class="num">{{nMiss}}</span></li>
+                </ul>
+              </figcaption>
+            </figure>
+            <p id="field-readout" class="small readout" role="status">
+              Tap a mark to read its question. The questions load on request, 260 KB.
+            </p>
+            <div class="links" id="field-actions" hidden>
+              <button class="textbtn" id="field-run" type="button">Run it in the search box</button>
+            </div>
+          </div>
+
+          <div class="split-wide">
+            <p>
+              A script in the repo produces every score on this page. Each pull request runs it again on all
+              {{questions}} questions, and the build fails if one score changes.
+            </p>
+            <div class="links">
+              <a class="textbtn" href="https://github.com/kamalesansam/retrieval-bench/blob/main/results/results.json">See the results file</a>
+              <a class="textbtn" href="https://github.com/kamalesansam/retrieval-bench/blob/main/.github/workflows/ci.yml">See the check that runs</a>
+            </div>
+            <details class="disclosure" id="metrics">
+              <summary><span>See all six metrics and the recall curve</span><span class="plus" aria-hidden="true"></span></summary>
+              <div class="metrics-body">
+                <table id="scores">
+                  <caption class="visually-hidden">
+                    Retrieval metrics on the test set
+                  </caption>
+                  <thead></thead>
+                  <tbody></tbody>
+                </table>
+                <p class="small">
+                  Recall@k is the share of questions whose paragraph is in the top k. MRR@10 averages one over the rank
+                  of that paragraph, counting zero below rank 10. With one right paragraph per question, nDCG@10 is one
+                  over log<sub>2</sub>(rank + 1).
+                </p>
+                <p class="small">
+                  Read these as numbers for this test set. Its {{passages}} paragraphs come from {{articles}} articles,
+                  which makes the search easier than searching all of Wikipedia.
+                </p>
+                <figure class="chart">
+                  <div id="chart"></div>
+                  <figcaption class="small">Recall@k for k from 1 to 20.</figcaption>
+                </figure>
+              </div>
+            </details>
+          </div>
         </div>
-        <figure class="chart">
-          <div id="chart"></div>
-          <figcaption id="chart-caption">Recall@k for k from 1 to 20: the share of questions whose source paragraph is in the top k.</figcaption>
-        </figure>
       </section>
 
-      <section aria-labelledby="how-title" class="block prose">
-        <h2 id="how-title">How it works</h2>
-        <p id="how-data"></p>
-        <p id="how-index"></p>
-        <p>
-          Recall@k is the share of questions whose source paragraph is in the top k. MRR@10 averages one over the rank of
-          that paragraph, counting zero below rank 10. With one relevant passage per question, nDCG@10 is one over
-          log<sub>2</sub>(rank + 1), so it sits between the two.
-        </p>
-        <p>
-          The numbers come from <code>scripts/eval.ts</code>, which writes <code>results/results.json</code>. On every pull
-          request, CI downloads the dataset, checks its SHA-256, re-runs the eval and fails if a single number drifts.
-        </p>
-        <p>
-          Next in the <a href="https://github.com/kamalesansam/retrieval-bench/issues">open issues</a>: dense retrieval
-          with MiniLM embeddings, hybrid fusion tuned on a held-out split, cross-encoder reranking, a failure analysis and
-          an embedding precision study.
-        </p>
+      <section class="band band-dark" aria-labelledby="why-title">
+        <div class="split">
+          <div class="split-head">
+            <h2 id="why-title">Wrong paragraph in, wrong answer out.</h2>
+          </div>
+          <div class="split-body">
+            <p>
+              An AI assistant does not know your documents. A search step picks a few paragraphs, and the model writes
+              its answer from those.
+            </p>
+            <p>
+              If the search picks the wrong ones, the answer is wrong, however good the model is. <span class="nowrap">retrieval-bench</span> tests
+              that search step on its own, so every change to it shows up as a number.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="band band-light" aria-labelledby="how-title">
+        <div class="split">
+          <div class="split-head">
+            <h2 id="how-title">From your question to a ranking.</h2>
+            <p>These steps follow the search box at the top. Change the question and they change with it.</p>
+          </div>
+          <div class="split-body">
+            <p id="steps-empty" hidden>The steps appear when the search at the top has a question.</p>
+            <ol class="steps" id="steps">
+              <li>
+                <h3>Read the question</h3>
+                <p class="step-value" id="step-question" data-quoted>{{stepQuestion}}</p>
+              </li>
+              <li>
+                <h3>Drop the common words</h3>
+                <p class="words" id="step-words" data-quoted>{{stepWords}}</p>
+                <p class="small">
+                  Words such as “the” and “of” are in almost every paragraph, so they cannot tell one paragraph from
+                  another.
+                </p>
+              </li>
+              <li>
+                <h3>Weigh each word by how rare it is</h3>
+                <table class="weights">
+                  <caption class="visually-hidden">
+                    How many of the {{passages}} paragraphs have each word, and how much the word weighs
+                  </caption>
+                  <colgroup>
+                    <col class="col-word" />
+                    <col class="col-count" />
+                    <col class="col-weight" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th scope="col">Word</th>
+                      <th scope="col">Paragraphs with it</th>
+                      <th scope="col">Weight</th>
+                    </tr>
+                  </thead>
+                  <tbody id="step-weights">
+                    {{stepWeights}}
+                  </tbody>
+                </table>
+                <p class="small">A word in fewer of the {{passages}} paragraphs says more about which one you want, so it weighs more.</p>
+              </li>
+              <li>
+                <h3>Score every paragraph and sort</h3>
+                <p class="step-value" id="step-rank">{{stepRank}}</p>
+                <p class="small">Every one of the {{passages}} paragraphs gets a score, and the highest comes first.</p>
+              </li>
+            </ol>
+            <p>
+              The method is called BM25. Newer methods have to beat it. The index is written from scratch in TypeScript,
+              with no search library.
+            </p>
+            <div class="links">
+              <a class="textbtn" href="https://github.com/kamalesansam/retrieval-bench/blob/main/src/core/bm25.ts">Read the index code</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band band-dark" aria-labelledby="next-title">
+        <div class="split">
+          <div class="split-head">
+            <h2 id="next-title">The baseline is set. Now to beat it.</h2>
+          </div>
+          <div class="split-body">
+            <ol class="roadmap">
+              <li>
+                <a href="https://github.com/kamalesansam/retrieval-bench/pull/9">Keyword search</a>
+                <span class="state">Shipped</span>
+                <p>BM25, written from scratch and scored on every test question.</p>
+              </li>
+              <li>
+                <a href="https://github.com/kamalesansam/retrieval-bench/issues/2">Search by meaning</a>
+                <span class="state">Next</span>
+                <p>Embeddings match a question to a paragraph even when they share no words.</p>
+              </li>
+              <li>
+                <a href="https://github.com/kamalesansam/retrieval-bench/issues/5">Both at once</a>
+                <span class="state">Planned</span>
+                <p>Keyword and meaning rankings merged into one list.</p>
+              </li>
+              <li>
+                <a href="https://github.com/kamalesansam/retrieval-bench/issues/3">A second read</a>
+                <span class="state">Planned</span>
+                <p>A stronger model re-reads the top twenty and reorders them.</p>
+              </li>
+              <li>
+                <a href="https://github.com/kamalesansam/retrieval-bench/issues/4">Where it fails</a>
+                <span class="state">Planned</span>
+                <p>The questions every method misses, grouped by cause.</p>
+              </li>
+              <li>
+                <a href="https://github.com/kamalesansam/retrieval-bench/issues/6">Smaller vectors</a>
+                <span class="state">Planned</span>
+                <p>How much accuracy is lost when the embeddings are stored in less space.</p>
+              </li>
+            </ol>
+            <p>The source, the tests and the results file are public.</p>
+            <div class="links">
+              <a class="btn-primary" href="https://github.com/kamalesansam/retrieval-bench">Open the source on GitHub</a>
+              <a class="textbtn" href="https://github.com/kamalesansam/retrieval-bench#readme">Read the case study</a>
+            </div>
+          </div>
+        </div>
       </section>
     </main>
 
-    <footer class="wrap footer">
-      <p>
-        <a href="https://github.com/kamalesansam/retrieval-bench">Source on GitHub</a>. Code under MIT.
-        <a href="https://rajpurkar.github.io/SQuAD-explorer/">SQuAD v1.1</a> by Rajpurkar et al., used under
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>; the passage files served here carry
-        the same licence.
-      </p>
+    <footer class="band band-light foot">
+      <div class="foot-inner">
+        <p class="small">
+          A project by Sam Kamalesan. Code under the MIT licence. Questions and paragraphs from SQuAD v1.1 by Rajpurkar
+          and others, used under CC BY-SA 4.0. The paragraph files served here carry the same licence.
+        </p>
+        <div class="links">
+          <a class="textbtn" href="https://github.com/kamalesansam">Sam Kamalesan on GitHub</a>
+          <a class="textbtn" href="https://rajpurkar.github.io/SQuAD-explorer/">SQuAD v1.1</a>
+          <a class="textbtn" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
+        </div>
+      </div>
     </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>

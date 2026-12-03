@@ -1,0 +1,14 @@
+{
+  "name": "retrieval-bench",
+  "short_name": "retrieval-bench",
+  "description": "A search engine written from scratch and measured on a public set of test questions.",
+  "start_url": "/retrieval-bench/",
+  "scope": "/retrieval-bench/",
+  "display": "browser",
+  "background_color": "#eef1f3",
+  "theme_color": "#1d2126",
+  "icons": [
+    { "src": "/retrieval-bench/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/retrieval-bench/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

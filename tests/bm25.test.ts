@@ -9,7 +9,7 @@ const docs = [
 ];
 
 describe("Bm25Index", () => {
-  const index = new Bm25Index(docs, { k1: 1.2, b: 0.75 });
+  const index = Bm25Index.fromTexts(docs, { k1: 1.2, b: 0.75 });
 
   it("counts documents, vocabulary and average length after stopwords", () => {
     expect(index.docCount).toBe(4);
@@ -58,5 +58,12 @@ describe("Bm25Index", () => {
 
   it("handles an empty corpus", () => {
     expect(new Bm25Index([]).search("cat", 5)).toEqual([]);
+  });
+
+  it("builds the same index from texts and from tokens made ahead of time", () => {
+    const fromTokens = new Bm25Index([["cat", "sat", "mat"], ["dog", "sat", "log"], ["cats", "dogs", "cats"], ["bird", "flew", "over", "house"]], { k1: 1.2, b: 0.75 });
+    expect(fromTokens.search("cat sat", 4)).toEqual(index.search("cat sat", 4));
+    expect(fromTokens.df("sat")).toBe(2);
+    expect(fromTokens.avgDocLength).toBeCloseTo(index.avgDocLength);
   });
 });

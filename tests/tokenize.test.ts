@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tokenize } from "../src/core/tokenize.ts";
+import { analyze, tokenize } from "../src/core/tokenize.ts";
 
 describe("tokenize", () => {
   it("lowercases, splits on punctuation and drops stopwords", () => {
@@ -16,5 +16,20 @@ describe("tokenize", () => {
 
   it("returns nothing for stopwords and punctuation only", () => {
     expect(tokenize("the, and; of!")).toEqual([]);
+  });
+});
+
+describe("analyze", () => {
+  it("keeps stopwords and flags them", () => {
+    expect(analyze("Who was Tesla?")).toEqual([
+      { token: "who", kept: true },
+      { token: "was", kept: false },
+      { token: "tesla", kept: true },
+    ]);
+  });
+
+  it("agrees with tokenize on what is kept", () => {
+    const text = "The Black Death reached Europe in 1347, and it was not the last plague.";
+    expect(analyze(text).filter((w) => w.kept).map((w) => w.token)).toEqual(tokenize(text));
   });
 });

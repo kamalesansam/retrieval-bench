@@ -4,7 +4,7 @@ Measures how well different retrievers find the right passage for a RAG system, 
 
 **Live demo:** https://kamalesansam.github.io/retrieval-bench/
 
-![The retrieval-bench demo on a laptop, showing BM25 results for a Super Bowl 50 question](docs/screenshot.png)
+![The retrieval-bench demo on a laptop: the headline, and the search listing the five best paragraphs for a test question with the right one marked](docs/screenshot.png)
 
 ## Why
 
@@ -15,7 +15,7 @@ A RAG answer can only be as good as the passages handed to the model. Retrieval 
 - Builds a corpus from SQuAD v1.1 dev: each of the 2,067 paragraphs is a passage, each of the 10,570 questions is a query, and the paragraph a question was written from is its relevant passage.
 - Ranks passages with Okapi BM25 over an inverted index written in TypeScript, with no search library.
 - Scores every question with recall@1, 5, 10 and 20, MRR@10 and nDCG@10.
-- Runs the same index in the browser: type a question, or pull a random dev question and see where its source paragraph lands.
+- Runs the same index in the browser. The page runs one test question by itself, draws where each of the 10,570 questions landed, and explains every search step by step with the real word counts.
 
 ## Results
 
@@ -23,7 +23,7 @@ A RAG answer can only be as good as the passages handed to the model. Retrieval 
 | --- | --- | --- | --- | --- | --- | --- |
 | BM25 (k1 0.9, b 0.4) | 0.755 | 0.910 | 0.938 | 0.959 | 0.822 | 0.850 |
 
-Source: [`results/results.json`](results/results.json), written by `npm run eval` on 2026-12-03 from commit `ff940d7`, over all 10,570 dev questions. CI rebuilds the corpus from the checksummed download and fails if any number differs.
+Source: [`results/results.json`](results/results.json), written by `npm run eval` on 2026-12-03 over all 10,570 dev questions. The file also holds the rank of every question's passage, which the demo draws. CI rebuilds the corpus from the checksummed download and fails if anything in the file differs.
 
 Read these as numbers for this corpus. The 2,067 passages come from only 48 articles, so a question's article title words narrow the search a lot. Open-domain retrieval over all of Wikipedia is much harder: the DPR paper (Karpukhin et al., 2020, Table 2) reports BM25 top-20 accuracy of 68.8% on SQuAD in that setting.
 
@@ -43,7 +43,12 @@ flowchart LR
 - **BM25.** Lucene's form of IDF, `ln(1 + (N - df + 0.5) / (df + 0.5))`, which never goes negative. Each distinct query term counts once. `k1 0.9` and `b 0.4` are the Anserini defaults, left untuned until there is a held-out split (#5). Ties break on passage id, so runs are deterministic.
 - **Metrics.** Written generally for sets of relevant passages with binary relevance. The corpus builder marks every paragraph with identical text as relevant, so an exact duplicate never counts as a miss (SQuAD v1.1 dev has none today).
 - **One code path.** The eval and the demo import the same `src/core` modules, so the browser ranks exactly as the reported numbers were measured.
-- **Budget.** The demo ships about 10 KB of script (gzipped) and loads the 590 KB passage file once. The 260 KB question file loads only when you ask for an eval question.
+- **Numbers in the page.** The build fills the figures in the HTML from `results/results.json` and fails if a claim written in words stops being true (`src/site-tokens.ts`).
+- **Budget.** The demo ships about 10 KB of script and 63 KB of fonts (gzipped where it applies) and loads the 580 KB passage file once. The 260 KB question file loads only when you ask for a test question.
+
+## Design
+
+The demo follows [`DESIGN.md`](DESIGN.md): two neutrals and one accent, two type families, one spacing scale, a short list of things that move. The page was built from a written spec, [`docs/specs/pitch-page.md`](docs/specs/pitch-page.md), and graded by a separate review, [`docs/specs/pitch-page.review.md`](docs/specs/pitch-page.review.md).
 
 ## Run it locally
 
@@ -61,7 +66,7 @@ Node 24 runs the TypeScript scripts directly.
 ## Data and licences
 
 - Data: [SQuAD v1.1](https://rajpurkar.github.io/SQuAD-explorer/) by Rajpurkar, Zhang, Lopyrev and Liang (2016), licensed CC BY-SA 4.0. The derived passage and question files served by the demo carry the same licence. The raw file is downloaded at build time and not committed.
-- Fonts: IBM Plex Sans and IBM Plex Mono, SIL Open Font License, self-hosted through Fontsource.
+- Fonts: Sofia Sans Condensed and IBM Plex Sans, SIL Open Font License, self-hosted through Fontsource.
 - Code: MIT.
 
 ## What is next

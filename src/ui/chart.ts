@@ -33,7 +33,7 @@ export function recallChart(curve: readonly number[], label: string, width: numb
   for (const k of [1, 5, 10, 15, 20].filter((k) => k <= curve.length)) {
     svg.append(el("text", { x: x(k), y: h - m.bottom + 22, class: "tick", "text-anchor": "middle" }, String(k)));
   }
-  svg.append(el("text", { x: (m.left + w - m.right) / 2, y: h - 6, class: "axis", "text-anchor": "middle" }, "k (passages read)"));
+  svg.append(el("text", { x: (m.left + w - m.right) / 2, y: h - 6, class: "axis", "text-anchor": "middle" }, "k (paragraphs read)"));
   svg.append(
     el("text", { x: 14, y: (m.top + h - m.bottom) / 2, class: "axis", "text-anchor": "middle", transform: `rotate(-90 14 ${(m.top + h - m.bottom) / 2})` }, "recall"),
   );

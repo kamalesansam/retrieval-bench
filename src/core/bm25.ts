@@ -28,15 +28,26 @@ export class Bm25Index {
   private readonly docLengths: Int32Array;
   private readonly postings: Map<string, Postings>;
 
-  constructor(texts: readonly string[], params: Bm25Params = DEFAULT_PARAMS) {
+  /** Tokenises each text and builds the index. */
+  static fromTexts(texts: readonly string[], params: Bm25Params = DEFAULT_PARAMS): Bm25Index {
+    return new Bm25Index(
+      texts.map((text) => tokenize(text)),
+      params,
+    );
+  }
+
+  /**
+   * Builds the index from documents that are already tokenised. A page can tokenise in
+   * slices and stay responsive, then hand the tokens over here.
+   */
+  constructor(docs: ReadonlyArray<readonly string[]>, params: Bm25Params = DEFAULT_PARAMS) {
     this.params = params;
-    this.docCount = texts.length;
-    this.docLengths = new Int32Array(texts.length);
+    this.docCount = docs.length;
+    this.docLengths = new Int32Array(docs.length);
 
     const lists = new Map<string, { docs: number[]; tfs: number[] }>();
     let total = 0;
-    texts.forEach((text, doc) => {
-      const tokens = tokenize(text);
+    docs.forEach((tokens, doc) => {
       this.docLengths[doc] = tokens.length;
       total += tokens.length;
       const counts = new Map<string, number>();
@@ -51,7 +62,7 @@ export class Bm25Index {
         list.tfs.push(tf);
       }
     });
-    this.avgDocLength = texts.length ? total / texts.length : 0;
+    this.avgDocLength = docs.length ? total / docs.length : 0;
     this.postings = new Map();
     for (const [term, list] of lists) {
       this.postings.set(term, { docs: Int32Array.from(list.docs), tfs: Int32Array.from(list.tfs) });
@@ -62,8 +73,13 @@ export class Bm25Index {
     return this.postings.size;
   }
 
+  /** Number of documents that contain the term. */
+  df(term: string): number {
+    return this.postings.get(term)?.docs.length ?? 0;
+  }
+
   idf(term: string): number {
-    const df = this.postings.get(term)?.docs.length ?? 0;
+    const df = this.df(term);
     return Math.log(1 + (this.docCount - df + 0.5) / (df + 0.5));
   }
 
