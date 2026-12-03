@@ -1,0 +1,298 @@
+/* Layout and components for the demo. Every value comes from tokens.css. */
+
+.wrap {
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding-inline: var(--s4);
+}
+
+.masthead {
+  display: grid;
+  gap: var(--s3);
+  padding-block: var(--s7) var(--s5);
+}
+
+.masthead h1 {
+  font-size: var(--text-2xl);
+}
+
+.lede {
+  color: var(--ink-2);
+  font-size: var(--text-lg);
+  line-height: 1.4;
+}
+
+main {
+  display: grid;
+  gap: var(--s8);
+  padding-bottom: var(--s8);
+}
+
+.block {
+  display: grid;
+  gap: var(--s4);
+  align-content: start;
+}
+
+.block h2 {
+  font-size: var(--text-xl);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* search */
+
+.search {
+  display: grid;
+  gap: var(--s2);
+}
+
+.search label {
+  font-weight: 600;
+}
+
+.search-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--s2);
+}
+
+input[type="search"] {
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--text-md) / 1.2 var(--font-sans);
+}
+
+input[type="search"]:focus-visible {
+  outline-offset: 0;
+}
+
+.search-row .btn {
+  min-height: 48px;
+}
+
+.search-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+}
+
+.hint,
+.note {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 1.5em;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.btn:disabled {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: progress;
+}
+
+/* results */
+
+.results {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hit {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s4);
+  border: 1px solid var(--line);
+}
+
+.hit.relevant {
+  border: 2px solid var(--ink);
+  padding: calc(var(--s4) - 1px);
+}
+
+.hit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s3);
+}
+
+.rank {
+  font: 400 var(--text-sm) / 1 var(--font-mono);
+  color: var(--ink-2);
+}
+
+.hit-title {
+  font-weight: 600;
+}
+
+.score {
+  margin-left: auto;
+  font: 400 var(--text-xs) / 1 var(--font-mono);
+  color: var(--ink-2);
+}
+
+.relevant-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.hit-text {
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+mark {
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 600;
+  padding-inline: 1px;
+}
+
+.skeleton {
+  height: 132px;
+  background: var(--panel);
+}
+
+/* scores */
+
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+th,
+td {
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+thead th {
+  background: var(--panel);
+  font-weight: 600;
+}
+
+th:first-child {
+  text-align: left;
+}
+
+tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+tbody th {
+  font-weight: 400;
+}
+
+thead th + th,
+td {
+  width: 40%;
+}
+
+.chart {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart figcaption {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.chart .grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.chart .line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+
+.chart .dot {
+  fill: var(--ink);
+}
+
+.chart text {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart .tick,
+.chart .axis {
+  fill: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.chart .value {
+  fill: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* prose and footer */
+
+.prose p + p {
+  margin-top: 0;
+}
+
+.footer {
+  padding-block: var(--s6) var(--s7);
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.footer a,
+.prose a {
+  display: inline-block;
+  min-height: 24px;
+}
+
+@media (min-width: 48rem) {
+  .masthead {
+    padding-block: var(--s8) var(--s6);
+  }
+}
