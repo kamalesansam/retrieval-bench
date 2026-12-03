@@ -11,12 +11,28 @@ export const STOPWORDS: ReadonlySet<string> = new Set([
 const MARKS = /\p{M}+/gu;
 const SEPARATORS = /[^\p{L}\p{N}]+/u;
 
+const fold = (text: string): string[] => text.normalize("NFKD").replace(MARKS, "").toLowerCase().split(SEPARATORS);
+
 /** Lowercase, fold accents, split on anything that is not a letter or digit, drop stopwords. */
 export function tokenize(text: string): string[] {
-  const folded = text.normalize("NFKD").replace(MARKS, "").toLowerCase();
   const out: string[] = [];
-  for (const token of folded.split(SEPARATORS)) {
+  for (const token of fold(text)) {
     if (token.length > 0 && !STOPWORDS.has(token)) out.push(token);
+  }
+  return out;
+}
+
+export interface Word {
+  token: string;
+  /** False for a stopword, which `tokenize` drops. */
+  kept: boolean;
+}
+
+/** Every word of the text after the same folding, with stopwords flagged instead of dropped. */
+export function analyze(text: string): Word[] {
+  const out: Word[] = [];
+  for (const token of fold(text)) {
+    if (token.length > 0) out.push({ token, kept: !STOPWORDS.has(token) });
   }
   return out;
 }
