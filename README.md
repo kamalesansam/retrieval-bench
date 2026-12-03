@@ -25,7 +25,7 @@ A RAG answer can only be as good as the passages handed to the model. Retrieval 
 
 Source: [`results/results.json`](results/results.json), written by `npm run eval` on 2026-12-03 from commit `ff940d7`, over all 10,570 dev questions. CI rebuilds the corpus from the checksummed download and fails if any number differs.
 
-Read these as numbers for this corpus. The 2,067 passages come from only 48 articles, so a question's article title words narrow the search a lot. Open-domain retrieval over all of Wikipedia is much harder, and published BM25 numbers for that setting are far lower.
+Read these as numbers for this corpus. The 2,067 passages come from only 48 articles, so a question's article title words narrow the search a lot. Open-domain retrieval over all of Wikipedia is much harder: the DPR paper (Karpukhin et al., 2020, Table 2) reports BM25 top-20 accuracy of 68.8% on SQuAD in that setting.
 
 ## How it works
 
