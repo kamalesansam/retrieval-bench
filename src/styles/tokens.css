@@ -1,57 +1,72 @@
-/*
-  House tokens for Sam's project demos. Copy this file into each demo unchanged.
-  Every colour, size and space in a demo comes from here.
-  Fonts: import "@fontsource/ibm-plex-sans/400.css", "@fontsource/ibm-plex-sans/600.css"
-  and "@fontsource/ibm-plex-mono/400.css" from the entry script. No other weights.
-*/
+/* Every value here is defined in DESIGN.md. Add it there first. */
 
 :root {
-  /* colour */
-  --paper: #f3f1ea;        /* page background */
-  --panel: #e9e6dc;        /* grouped content, table headers */
-  --line: #cfcabd;         /* hairlines and borders */
-  --ink: #1b1b18;          /* primary text, 15.3:1 on paper */
-  --ink-2: #4d4b44;        /* secondary text, 7.7:1 on paper, 7.0:1 on panel */
-  --char: #1f201c;         /* dark sections */
-  --snow: #f4f3ee;         /* text on char, 14.7:1 */
-  --accent: #1d6b47;       /* primary button and focus ring only, 5.7:1 on paper */
-  --accent-strong: #165537;/* primary button hover and press */
-  --accent-ink: #f4f3ee;   /* text on accent, 5.8:1 */
+  /* colour: two neutrals, one accent, one derived neutral per ground */
+  --page: #eef1f3;
+  --dark: #1d2126;
+  --accent: #ffd60a;
+  --on-accent: #1d2126;
+  --skeleton: color-mix(in srgb, var(--dark) 12%, var(--page));
+  --skeleton-dark: color-mix(in srgb, var(--page) 14%, var(--dark));
 
-  /* type */
-  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-  --text-xs: 0.8125rem;    /* 13 px, the smallest size allowed */
-  --text-sm: 0.875rem;     /* 14 px */
-  --text-md: 1rem;         /* 16 px body */
-  --text-lg: 1.25rem;      /* 20 px */
-  --text-xl: 1.75rem;      /* 28 px */
-  --text-2xl: 2.5rem;      /* 40 px */
-  --leading: 1.5;
-  --leading-tight: 1.15;
+  /* type: one job per family */
+  --font-display: "Sofia Sans Condensed", "Sofia Sans Condensed Fallback", sans-serif;
+  --font-ui: "IBM Plex Sans", "IBM Plex Sans Fallback", system-ui, sans-serif;
 
-  /* space */
-  --s1: 4px;
-  --s2: 8px;
-  --s3: 12px;
-  --s4: 16px;
-  --s5: 24px;
-  --s6: 32px;
-  --s7: 48px;
-  --s8: 64px;
-  --s9: 96px;
+  /* fluid sizes: slope = (max - min) / 890, intercept = min - slope * 390 */
+  --fs-hero: clamp(3.25rem, 1.826rem + 5.843vw, 6.5rem); /* 52 to 104 */
+  --fs-h2: clamp(2.5rem, 1.624rem + 3.596vw, 4.5rem); /* 40 to 72 */
+  --fs-stat: clamp(2rem, 1.671rem + 1.348vw, 2.75rem); /* 32 to 44 */
+  --fs-standfirst: clamp(1.1875rem, 1.051rem + 0.562vw, 1.5rem); /* 19 to 24 */
+  --fs-prose: clamp(1.0625rem, 1.035rem + 0.112vw, 1.125rem); /* 17 to 18 */
+  --fs-ui: 1rem;
+  --fs-small: 0.875rem;
+
+  --lh-display: 1;
+  --lh-h2: 1.02;
+  --lh-standfirst: 1.35;
+  --lh-prose: 1.45;
+  --lh-ui: 1.4;
+  --lh-small: 1.5;
+  --ls-display: -0.015em;
+  --measure-prose: 34rem;
+  --measure-display: 18ch;
+
+  /* spacing */
+  --s1: 8px;
+  --s2: 12px;
+  --s3: 16px;
+  --s4: 24px;
+  --s5: 32px;
+  --s6: 48px;
+  --s7: 64px;
+  --band: clamp(4rem, 2.247rem + 7.191vw, 8rem); /* 64 to 128 */
+  --inset: clamp(16px, 3.5vw, 56px);
+
+  /* component dimensions */
+  --content: 1168px;
+  --hit: 44px;
+  --control: 48px;
+  --topbar: 64px;
+  --plus: 12px;
+  --hairline: 1px;
+  --ring: 2px;
 
   /* shape and motion */
-  --radius: 0;
-  --measure: 68ch;
-  --ease: cubic-bezier(0.2, 0, 0, 1);
-  --dur: 160ms;
+  --radius-none: 0;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --dur-press: 150ms;
+  --dur-fade: 400ms;
 }
 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 html {
@@ -62,84 +77,206 @@ html {
 
 body {
   margin: 0;
-  background: var(--paper);
-  color: var(--ink);
-  font: 400 var(--text-md) / var(--leading) var(--font-sans);
+  background: var(--page);
+  color: var(--dark);
+  font: 400 var(--fs-prose) / var(--lh-prose) var(--font-ui);
 }
 
 h1,
 h2,
-h3 {
+h3,
+p,
+ol,
+ul,
+dl,
+dd,
+figure {
   margin: 0;
-  font-weight: 600;
-  line-height: var(--leading-tight);
+}
+
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+h1,
+h2 {
+  max-width: var(--measure-display);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: var(--ls-display);
   text-wrap: balance;
 }
 
+h1 {
+  font-size: var(--fs-hero);
+  line-height: var(--lh-display);
+}
+
+h2 {
+  font-size: var(--fs-h2);
+  line-height: var(--lh-h2);
+}
+
+h3 {
+  font: 600 var(--fs-standfirst) / 1.3 var(--font-ui);
+}
+
 p {
-  margin: 0;
-  max-width: var(--measure);
+  max-width: var(--measure-prose);
+}
+
+strong,
+th {
+  font-weight: 600;
+}
+
+/* The browser default for a subscript would fall under 12 px inside 14 px text. */
+sub {
+  font-size: 0.875em;
 }
 
 a {
   color: inherit;
-  text-underline-offset: 0.2em;
+  text-decoration-thickness: var(--hairline);
+  text-underline-offset: 3px;
 }
 
-code,
-pre,
-kbd,
-samp {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
+button,
+input {
+  border-radius: var(--radius-none);
+  color: inherit;
+  font: inherit;
 }
 
+.num,
 table,
-output,
-.num {
+dd {
   font-variant-numeric: tabular-nums;
 }
 
+/* Tables have no outer border, but the browser default colour for one is a grey that is not a token. */
+table,
+thead,
+tbody {
+  border-color: currentColor;
+}
+
+.small {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Words that stay on one line together when they fit, and still wrap when the line is too narrow for them. */
+.keep {
+  display: inline-block;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Bands set the ground. Components read --bg, --fg and --quiet only. */
+.band {
+  --edge: minmax(var(--inset), 1fr);
+  display: grid;
+  grid-template-columns: var(--edge) minmax(0, var(--content)) var(--edge);
+  row-gap: var(--s6);
+  padding-block: var(--band);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.band > * {
+  grid-column: 2;
+}
+
+.band-light {
+  --bg: var(--page);
+  --fg: var(--dark);
+  --quiet: var(--skeleton);
+}
+
+.band-dark {
+  --bg: var(--dark);
+  --fg: var(--page);
+  --quiet: var(--skeleton-dark);
+}
+
+/* Focus: the accent ring, two-tone on light grounds where the accent alone has 1.24:1. */
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: var(--ring) solid var(--accent);
+  outline-offset: var(--ring);
 }
 
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 var(--s5);
-  border: 1px solid var(--ink);
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--ink);
-  font: 600 var(--text-md) / 1 var(--font-sans);
-  cursor: pointer;
-  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease),
-    transform var(--dur) var(--ease);
+.band-light :is(a, button, summary):focus-visible {
+  position: relative;
 }
 
-.btn:hover {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.btn:active {
-  transform: translateY(1px);
+.band-light :is(a, button, summary):focus-visible::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  outline: var(--ring) solid var(--dark);
+  pointer-events: none;
 }
 
 .btn-primary {
-  border-color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control);
+  padding: 0 var(--s4);
+  border: 0;
   background: var(--accent);
-  color: var(--accent-ink);
+  color: var(--on-accent);
+  font: 600 var(--fs-ui) / 1 var(--font-ui);
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform var(--dur-press) var(--ease-standard);
 }
 
 .btn-primary:hover {
-  border-color: var(--accent-strong);
-  background: var(--accent-strong);
-  color: var(--accent-ink);
+  transform: translateY(-1px);
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
+.textbtn {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--hit);
+  min-height: var(--hit);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 600 var(--fs-ui) / var(--lh-ui) var(--font-ui);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* A text button that does not apply yet keeps its place, so nothing moves when it appears. */
+.textbtn:disabled {
+  visibility: hidden;
+}
+
+.textbtn:hover,
+.textbtn:focus-visible {
+  text-decoration: underline;
+  text-decoration-thickness: var(--hairline);
+  text-underline-offset: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
