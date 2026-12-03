@@ -76,6 +76,11 @@ input[type="search"] {
   font: 400 var(--text-md) / 1.2 var(--font-sans);
 }
 
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 input[type="search"]:focus-visible {
   outline-offset: 0;
 }
