@@ -1,0 +1,31 @@
+{
+  "name": "retrieval-bench",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Measures RAG retrieval on SQuAD: BM25, dense and hybrid search scored with recall@k, MRR and nDCG.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "data": "node scripts/build-data.ts",
+    "eval": "node scripts/eval.ts",
+    "eval:check": "node scripts/eval.ts --check",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/ibm-plex-sans": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}
