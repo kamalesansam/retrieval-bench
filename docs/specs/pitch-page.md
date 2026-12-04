@@ -106,7 +106,7 @@ Inputs: `public/data/corpus.json` (580 KB over the wire, on load), `public/data/
 
 ## Budget
 
-JS 20 KB gzipped in all (15 KB since the results file carries a second method's ranks). CSS 8 KB gzipped. Fonts 63 KB. No hero image. First view under 800 KB.
+JS 20 KB gzipped in all (15 KB since the results file carries a second method's ranks). CSS 8 KB gzipped. Fonts 71 KB (70,236 bytes in three files; the serif headline face is 7 KB heavier than the condensed one it replaced). No hero image. First view under 800 KB.
 
 ## Acceptance criteria
 
@@ -115,7 +115,7 @@ JS 20 KB gzipped in all (15 KB since the results file carries a second method's 
 3. Two families, three files, sentence-case headlines, no italic, tabular numbers, nothing under 12 px, no digits in h1 or h2. (A3)
 4. Every number on the page equals `results/results.json`. (A4, A5)
 5. At 360 and 390 px there is no horizontal scroll, gutters are at least 16 px and every button, input and summary is at least 44 by 44 px. (B2)
-6. The h1 holds three lines at 360, 390 and 1280 px. (B1)
+6. The h1 holds three lines and every h2 two lines at 360, 390 and 1280 px. (B1)
 7. Nothing waits at opacity 0 for an observer. The hero search finishes in under 5 s and is skipped under reduced motion. (D1, D2)
 8. Every state in the table can be reached and reads as written. (D3)
 9. Keyboard only: every control is reachable, the focus ring is visible on both grounds, and the skip link works. (E3)
@@ -138,12 +138,16 @@ Dense search in the browser, hybrid and reranked retrieval (issues 2, 3 and 5). 
 - Footer links are link controls of 44 px under the legal sentence, not links inside it.
 - The file sizes on the page (580 KB and 260 KB) are typed by hand from the gzipped files. The scores are not: they come from the results file.
 - The results file drops the commit hash. It named a branch commit that a squash-merge removes.
+- Headings use the headline face's standard ligatures, so fi in "five" and Th in "The" and "This" are joined. Tracking alone would switch them off and leave the f of "five" touching its i.
+- The 404 headline breaks after "This page" at every width. Left to the browser it set on one line in the fallback face and on two after the swap on tablets, and the page moved.
 
 ## Owner decisions and exceptions
 
 - 2026-12-04, Sam: "make it look attractive, like the person should have a good experience, like a startup pitch, imagine like an investor is watching it".
 - 2026-12-04, Sam, on the rule list: "follow these btw and build it".
-- No exception to a rule has been asked for or taken.
+- 2026-12-04, Sam, on the first headline face (Sofia Sans Condensed 700): it read as a game font. "find luxury typography". The headlines are now Cormorant Garamond 600, a display Garamond, with their sizes, leading and fallback measured again (issue 22). If it is withdrawn, the earlier face and scale are in commit a4b57a5.
+- Waiting on Sam, default shipped: the headlines are set at 600, the semibold of the new face. The owner's rules ask for the headline face in one bold weight. The owner asked for the face, not for a weight: 600 is the builder's choice, because the bold of this face loses its fine strokes. Step titles and the four large figures are set at 400 for the same request.
+- No other exception to a rule has been asked for or taken.
 - Waiting on Sam, default shipped: the field of marks answers to a pointer only. Keyboard users reach the same questions through "Try a test question" and "Show one it misses".
 - Waiting on Sam, default shipped: the page has no analytics, and the way to reach Sam is the GitHub profile link in the footer.
 - Waiting on Sam, default shipped: rule 40 is applied to the page's own copy. Paragraphs quoted from the test set keep their own punctuation.

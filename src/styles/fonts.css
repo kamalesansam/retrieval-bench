@@ -1,14 +1,15 @@
 /*
-  Three files, latin subsets, self-hosted through Fontsource. The fallback faces are Arial with
-  metrics computed from the shipped files, so the swap does not move the page.
+  Three files, latin subsets, self-hosted through Fontsource. The fallback faces are local faces
+  (Georgia for the serif, Arial for the sans) with metrics computed from the shipped files, so the
+  swap does not move the page.
 */
 
 @font-face {
-  font-family: "Sofia Sans Condensed";
+  font-family: "Cormorant Garamond";
   font-style: normal;
-  font-weight: 700;
+  font-weight: 600;
   font-display: swap;
-  src: url("@fontsource/sofia-sans-condensed/files/sofia-sans-condensed-latin-700-normal.woff2") format("woff2");
+  src: url("@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2") format("woff2");
 }
 
 @font-face {
@@ -28,12 +29,12 @@
 }
 
 @font-face {
-  font-family: "Sofia Sans Condensed Fallback";
-  font-weight: 700;
-  src: local("Arial Bold"), local("Arial");
-  size-adjust: 73.63%;
-  ascent-override: 122.23%;
-  descent-override: 40.74%;
+  font-family: "Cormorant Garamond Fallback";
+  font-weight: 600;
+  src: local("Georgia");
+  size-adjust: 89.09%;
+  ascent-override: 103.71%;
+  descent-override: 32.21%;
   line-gap-override: 0%;
 }
 

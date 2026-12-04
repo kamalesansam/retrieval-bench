@@ -404,3 +404,157 @@ These are notes, not failures. The first six were in round 4 and were left as th
 - When Tab brings a control to the lower edge of the window, the lower side of its ring falls just under the edge. The other three sides show. This is the browser's own scrolling, not a change of this round.
 - Still waiting on the owner, as the spec records: rule 40 and quoted text, the pointer-only field, and no analytics with the profile link as the only contact. Text buttons with no underline at rest are unchanged.
 - Not tested: other browser engines, real phones, screen readers, the host, and browsers without the CSS math functions.
+
+## Headline face (issue 22), round 1, 2026-12-04
+
+Verdict: FAIL
+
+Three lines fail, from two small causes: one word in DESIGN.md and one number in the spec's budget. Every other line passes, and so do the four items of the issue.
+
+Reviewed commits a8a0a5b, d10aa11 and 00894c4 against main (4f1c2e7). Measured on the build served at localhost:4173, in Chromium 145 with Playwright, and with Lighthouse 13.7.0 on Chrome 151. That build equals a fresh build of 00894c4 in every file but `og.png` (see the notes). The committed screenshots were opened before any code.
+
+### Checklist
+
+| Item | Result | Evidence |
+| --- | --- | --- |
+| A1 Rules 1 to 45 | PASS | No breach in the diff. Rule 28: the face is not on the list. Rules 29 to 33 on the built page: no italic shipped or computed, sentence case, two families in three files, figures in the UI face with tabular digits, smallest text 12.25 px. Rule 19: the one new gap is `--s5`. Rule 40: no em dash in the 46 added lines. |
+| A2 Colours are tokens | PASS | The style diff holds no colour value. Both pages compute to the five token values only. h1 and h2 are rgb(238, 241, 243) on charcoal and rgb(29, 33, 38) on paper. |
+| A3 Type | FAIL | `DESIGN.md` line 101 still gives the recall figures weight 600. Line 83, `src/styles/app.css` line 319 and the page say 400 (computed 400, drawn with IBMPlexSans-Regular). All else matches: h1 and h2 are drawn with Cormorant Garamond 600 at 52 and 40 px (390) and 91.99 and 56 px (1280), h3 and buttons with Plex Sans 600, no italic. |
+| A4 Copy | PASS | No string on the page changed: `index.html` and `404.html` are not in the diff. The lines added to DESIGN.md, the README and the spec hold no em dash, emoji or buzzword. Their measurements hold: 23,396 and 70,236 bytes, x-height 0.386, cap height 0.625, "paragraph back." 6.016 em and "Wrong paragraph in," 7.815 em. |
+| A5 Real content | PASS | The hero still ranks five real paragraphs for test question 3,854 at all six sizes. The four figures equal the results file: 0.7546, 0.9102, 0.9377, 0.9587. |
+| B1 Screenshots at both widths | PASS | `pitch-page-390.jpg` is 390 by 6,266 px and `pitch-page-1280.jpg` 1280 by 5,001 px, the heights of the build. Against fresh captures they differ only in the timing words of the status line and in JPEG noise on the yellow buttons. `docs/screenshot.png` and `public/og.png` show the new face. |
+| B2 Phone layout and tap targets | PASS | scrollWidth equals the viewport at 360, 390, 768, 1024 and 1280 px, and at all 1,197 widths tried from 320 to 2560 px. Text gutters are 16 px at 360 and 390. No control is under 44 px. Strings of 79, 99 and 120 characters in the search box add no sideways scroll at 360 or 390. |
+| B4 Viewport units | PASS | The diff adds no viewport unit. `100svh` appears once, on the 404 (`src/styles/notfound.css` line 5). No `dvh`. |
+| C1 Budget | FAIL | The three font files weigh 70,236 bytes. The spec's line is 70 KB (`docs/specs/pitch-page.md` line 109). At 1,000 bytes to the KB, the unit the design checker and round 5 of this file use, that is 236 bytes over. The rest is inside: script 14,364 bytes gzipped (20 KB), CSS 3,898 (8 KB), first view 677,277 bytes (800 KB). |
+| C2 Images | PASS | No image on the page changed. The 404 picture is still AVIF, 29,854 bytes, with a WebP fallback and `sizes`. It shows only the search, in the UI face, so it is not out of date. `public/og.png` is 1200 by 630, 46,939 bytes. |
+| C3 What animates | PASS | The diff adds no transition or animation. Transitions are on `transform` (`tokens.css` line 246, `app.css` line 231) and the one keyframe fades opacity (`app.css` line 117). |
+| C4 Mobile performance score | PASS | Three runs: 100, 100, 100. Layout shift 0 and LCP 0.75 s in each. The LCP element is the h1. The 404 scores 100. |
+| D1 Nothing hidden at rest | PASS | 0 elements under opacity 1 at rest at 360, 390 and 1280. No animation is running 5 s after load. |
+| D2 Reduced motion | PASS | With reduced motion the question and five rows are in place 1 s after load and the button transition is 0 s. The diff adds no motion. |
+| D4 Hover and press | PASS | Hover and press rules are still only on the primary button, text buttons, result rows and disclosures. The diff adds none. |
+| E3 Accessibility | PASS | Heading order is h1, three h2, four h3, h2, as before. Headline contrast is 14.26:1 on both grounds. 29 tab stops, each with the 2 px accent outline, and the 7 on paper with the inner charcoal ring. |
+| F1 Acceptance criteria | FAIL | Nine of ten hold. Criterion 10 fails on its budget half, for the reason in C1. Its Lighthouse half holds. 1, 2 and 3 as A1, A2 and the page checks of A3 (criterion 3 is about the page, and the A3 failure is in DESIGN.md). 4 as A5. 5 as B2. 6: three lines and two lines at 360, 390 and 1280. 7: the hero search is done 1.8 s after load. 8: success, empty, too common, no match, loading, slow and error were reached and read as written. 9 as E3. |
+| F2 No leftovers | PASS | The 46 added lines hold no to-do note, filler or disabled code. The one new CSS comment says why the hero gap is larger on the wide layout (`app.css` line 654). |
+
+### Done when
+
+| Item | Result | Numbers |
+| --- | --- | --- |
+| The h1 holds three lines and every h2 two at 360, 390, 768, 1024 and 1280 px, with no sideways scroll | PASS | 3 lines and 2, 2, 2, 2 lines at each of the five widths, and at 1280 by 609. scrollWidth 360, 390, 768, 1024 and 1280. It holds at every width tried from 345 to 2560 px. Least room to spare is 4.6 percent, at 360 px: "paragraph back." is 312.8 px and "Wrong paragraph in," 312.6 px in a 328 px column. The 404 h1 holds two lines from 320 px up. |
+| The swap from the fallback face moves nothing: layout shift stays at 0 | PASS | Headline file held back 2 s: 0 layout-shift entries at 390 by 844 and 1280 by 800, and at 360, 768 and 1024. In Georgia and after the swap the h1 is 163.78 px and 3 lines at 390 (289.73 px at 1280) and every h2 86.38 px and 2 lines (120.94 px). No box moves or changes height. All three files held back: one entry of 0.0056 at 390 and one of 0.00005 at 1280, both from result snippets in the UI face. A build of main gives the same two numbers, so this change adds nothing to them. The 404: 0 entries, h1 109.19 px and 2 lines before and after. |
+| `scripts/check_demo.py` passes at 390 and 1280 px on the page and on the 404 | PASS | Exit 0 on both. 0 failures and 0 warnings at both widths. |
+| Lighthouse mobile performance stays at 90 or more | PASS | 100, 100, 100. Layout shift 0. LCP 753, 753 and 752 ms. |
+
+### Fix list
+
+1. In `DESIGN.md` line 101 (Recall ladder), change the figure weight from 600 to 400, so that it agrees with line 83, with `src/styles/app.css` line 319 and with the page. Unblocks A3.
+2. In `docs/specs/pitch-page.md` line 109, write the font budget as 71 KB, or as 70,236 bytes. The three files weigh 70,236 bytes, so the 70 KB written there is 236 bytes short. Bringing the files to 70,000 bytes or less would also do. Unblocks C1 and F1.
+
+Notes, not failures:
+
+- **The read.** The headlines now read as refined: a book face, quiet, with fine strokes that hold on charcoal and on paper, on the page and on the 404. Nothing in them reads as a game font any more. What still reads as heavy is the sans at 600. It sets 89 of the 159 text elements at rest. It is heaviest in the four step titles and their numbers at 19 to 24 px, which sit beside a serif h2 and outweigh it. On a phone the full-width yellow Search block is now the loudest thing on the first screen. The field of marks is a pixel grid and reads as blocky by design.
+- **The f and the i crowd each other in "In the top five,".** The tracking of -0.015em turns the fi ligature off, so the hook of the f sits half a pixel from the dot of the i at 40 px, and 1 px at 56 px. It is the one spot where the new face looks unfinished. Tried in the browser, not in the source: `font-feature-settings: "liga" 1` on h1 and h2 brings the single fi glyph back, keeps the tracking, and leaves every heading's line count and height as they are at 360, 390, 768, 1024 and 1280.
+- **The served build is one file behind.** `dist/og.png` is still the card from main, with the old headline face. The build ran 15 s before `public/og.png` was saved. A fresh build picks up the new card. Rebuild before anyone looks at the preview's social image.
+- **One h2 re-breaks at the swap.** In the fallback the last h2 breaks as "The baseline is" and "set. Now to beat it.". After the swap it breaks as "The baseline is set." and "Now to beat it.". Its box does not change and the browser counts no shift. Main does the same with its own faces. A break after "set.", as the h1 has after its first sentence, would hold it.
+- **Phones without Georgia.** The fallback is matched only where Georgia is installed. I could not test Android. As a stand-in I made the Georgia rule miss: the h1 then sets in a bold serif on 5 lines, and the swap shifts the first screen by 0.11 at 360 px and 0.10 at 390 px. Main, with its Arial rule made to miss, shifts by 0.10 at both. So the weakness is old, and it is the largest risk left in the swap.
+- **The UI face still moves text under the first screen.** With all fonts held back, blocks under the first screen move when the UI face arrives: 26 px at 1024 and 1280, and up to 44 px at 360. Main does the same. `DESIGN.md` line 87 says the swap does not move the page. That holds for the first screen only.
+- **Under 345 px the headings take more lines.** The h1 takes 4 lines from 332 to 344 px and 5 lines from 320 to 331 px. Two h2 take 3 lines there. Round 5 recorded three lines from 320 px for the old face. The spec tests from 360.
+- **The gap under the h1.** The standfirst starts 26 px under the headline's descenders at 360 and 390, 24 px at 768, and 33 px at 1024 and 1280. From about 600 to 959 px that is 24 px under a 61 to 78 px headline, and it reads tight. The extra step in `app.css` line 655 covers the wide layout only.
+- **The font budget rose in this change.** It went from 63 KB to 70 KB to make room for the new face. That is the owner's to accept.
+- **The record of the weight.** The spec quotes the owner on the face ("find luxury typography"), not on the weight. If the owner chose 600, add those words. The weight departs from the type section of the owner's rules, as the spec says.
+- **No headline line touches another.** Line 2 of the h1 clears line 3 by 6.9 px at 52 px and 13.3 px at 92 px. The g of "right" falls between the h and the b under it. The ink of the face spans 1.008 em, so a leading of 1.05 leaves 0.04 em where a descender meets an ascender. No heading touches the text under it at any of the six sizes. Check again if the headline copy changes.
+- **Large text.** At a text size of 200 percent a 360 px phone scrolls sideways by 54 px, where main scrolls by 32 px. Both builds hold at 150 percent.
+- `npm test` (67 tests) and `npm run typecheck` pass.
+
+Not tested:
+
+- Safari, Firefox and real phones. Everything here is Chromium on macOS.
+- Android and any other system without Georgia or Arial, beyond the stand-in above.
+- Text rendering on Windows.
+- The deployed host and the CI run.
+- Screen readers.
+- `npm run eval:check`, and the offline row of the states table.
+- Checklist lines B3, D3, E1, E2, E4 and G, which this round was not asked to grade.
+
+## Headline face (issue 22), round 2, 2026-12-04
+
+Verdict: PASS
+
+Both failures of round 1 are fixed. The three changes made from the notes hold. No line fails. One thing found in this round is worth fixing before the page ships: see the first note.
+
+Reviewed commit 74c11d8. The preview at localhost:4173 equals a fresh build of it in every file, the social card included. Measured as in round 1: Chromium 145 with Playwright, and Lighthouse 13.7.0 on Chrome 151.
+
+### Round 1 fix list
+
+| # | Item | Result | Evidence |
+| --- | --- | --- | --- |
+| 1 | Recall ladder weight in DESIGN.md | Fixed | `DESIGN.md` line 101 now says 400. It agrees with line 83, with `src/styles/app.css` line 320 and with the page (computed 400, drawn with IBMPlexSans-Regular). |
+| 2 | Font budget in the spec | Fixed | `docs/specs/pitch-page.md` line 109 now says 71 KB and names the bytes. The three files weigh 70,236 bytes. The README says "about 70 KB". |
+
+### Changes made from the notes
+
+| # | Change | Result | Evidence |
+| --- | --- | --- | --- |
+| 3 | Ligatures back on in h1 and h2 | PASS | `src/styles/tokens.css` line 110, and both headings compute to it. "five" is now one fi glyph. All five headings of the page and the 404 h1 keep the line counts, the breaks and the heights of round 1 at six sizes. "In the top five," is 0.5 px wider at 40 px. No ink of one line touches another. The setting also joins T and h in two headings (second note). |
+| 4 | Hero gap `--s5` at every width | PASS | `src/styles/app.css` line 45. The standfirst, the label and the search sit 8.00 px lower at 360, 390 and 768, and where they were at 1024 and 1280. The standfirst now starts 34 px under the headline's descenders at 360 and 390 (26 in round 1), 32 px at 768 (24), and 33 px at 1024 and 1280. First screen at 360 by 740: the Search button ends at 601 px and row 1 starts at 697 px, its title in view. At 390 by 844: row 1 is whole, from 671 to 769 px. |
+| 5 | Step titles and numbers at 400 | PASS | `tokens.css` line 125 and `app.css` line 525. The four titles and their numbers compute to Plex Sans 400 and are drawn with IBMPlexSans-Regular, at 19 px (360, 390) and 24 px (1280). Each title holds one line at six sizes. At 360 the third title is 284.1 px in a 291.6 px column: it took two lines in round 1. Nothing in the block is wider than the block. With the UI face held back, each title has the same height in the fallback and after the swap at five widths. |
+| 6 | The record of the weight | PASS | Spec line 147 lists the 600 weight as waiting on the owner, default shipped, and calls it the builder's choice. |
+
+### Checklist
+
+| Item | Result | Evidence |
+| --- | --- | --- |
+| A1 Rules 1 to 45 | PASS | No breach in commit 74c11d8. Rule 19: the hero gap is `--s5`. Rule 31: step titles and numbers use the 400 file, which ships. Rule 40: no em dash in the 13 added lines. |
+| A3 Type | PASS | DESIGN.md and the build now agree on every weight. Line 101: figures 400. Line 81: h3 Plex Sans 400. Line 79: `font-feature-settings: "liga" 1` on h1 and h2. h1 and h2 are still drawn with Cormorant Garamond 600 at the sizes of round 1. Two families, three files, no italic, smallest text 12.25 px. |
+| A4 Copy | PASS | Graded again because the docs changed. No string on the page changed. The 13 added lines hold no em dash, emoji or buzzword, and what they state holds: 70,236 bytes in three files, step titles and figures at 400. |
+| B1 Screenshots at both widths | PASS | Graded again because they were retaken. `pitch-page-390.jpg` is 390 by 6,274 px and `pitch-page-1280.jpg` 1280 by 5,001 px, the heights of the new build. Against fresh captures they differ only in the timing words of the status line and in JPEG noise on the yellow buttons. `docs/screenshot.png` and `public/og.png` show the wide first screen, which this commit does not change, and still match fresh captures. |
+| B2 Phone layout and tap targets | PASS | scrollWidth equals the viewport at 360, 390, 768, 1024 and 1280 px, and at all 1,197 widths tried from 320 to 2560 px. Text gutters are 16 px at 360 and 390. No control is under 44 px. Strings of 79, 99 and 120 characters in the search box add no sideways scroll at 360 or 390. |
+| C1 Budget | PASS | Fonts 70,236 bytes against 71 KB. Script 14,364 bytes gzipped (20 KB). CSS 3,907 (8 KB). First view 677,285 bytes (800 KB). |
+| C4 Mobile performance score | PASS | One run, as asked: 100. Layout shift 0. LCP 753 ms. |
+| D1 Nothing hidden at rest | PASS | 0 elements under opacity 1 at rest at 360, 390 and 1280. No animation is running 5 s after load. |
+| E3 Accessibility | PASS | Heading order is unchanged and the step titles are still h3. Contrast 14.26:1 on both grounds. 29 tab stops, each with the 2 px accent outline, and the 7 on paper with the inner charcoal ring. |
+| F1 Acceptance criteria | PASS | All ten hold. 10 now holds on both halves: 100, and fonts inside the 71 KB line. 6: three lines and two lines at 360, 390 and 1280. 7: the hero search is done 1.8 s after load, and in place 1 s after load under reduced motion. 8: success, empty, too common, no match, loading, slow and error were reached again and read as written. The rest as in round 1. |
+| F2 No leftovers | PASS | The 13 added lines hold no to-do note, filler or disabled code. The wide-only rule for the hero gap is removed, not left behind. |
+
+A2, A5, B4, C2, C3, D2 and D4 were not graded again. Commit 74c11d8 holds no colour, no content, no viewport unit, no page image, no transition and no hover rule.
+
+### Done when
+
+| Item | Result | Numbers |
+| --- | --- | --- |
+| The h1 holds three lines and every h2 two at 360, 390, 768, 1024 and 1280 px, with no sideways scroll | PASS | 3 lines and 2, 2, 2, 2 lines at each of the five widths and at 1280 by 609, with the breaks of round 1. scrollWidth equals the viewport at each. It holds at every width tried from 345 to 2560 px. Least room to spare is 4.6 percent, at 360 px. The 404 h1 holds two lines from 320 px up. |
+| The swap from the fallback face moves nothing: layout shift stays at 0 | PASS | Headline file held back 2 s, at 390 by 844 and 1280 by 800: 0 layout-shift entries on the page and on the 404. In Georgia and after the swap the h1 of the page is 163.78 px and 3 lines at 390 (289.73 px at 1280) and every h2 86.38 px and 2 lines (120.94 px). No box moves or changes height. The page also holds at the 35 other sizes tried from 351 px up, sideways phones among them. All three files held back: 0.0056 at 390 and 0.00005 at 1280, as in round 1 and on main. The 404 does not hold at every size: see the first note. |
+| `scripts/check_demo.py` passes at 390 and 1280 px on the page and on the 404 | PASS | Exit 0 on both. 0 failures and 0 warnings at both widths. |
+| Lighthouse mobile performance stays at 90 or more | PASS | 100. Layout shift 0. LCP 753 ms. |
+
+### Fix list
+
+None.
+
+Notes, not failures:
+
+- **New, and worth fixing before this ships: the 404 heading on tablets.** With the headline file held back, the 404 h1 sets on one line in the Georgia fallback and on two after the swap. This happens at every single-column width from 620 to 959 px, and on phones held sideways (667 by 375, 844 by 390, 932 by 430). The swap then shifts the layout by 0.047 to 0.054 upright (0.050 at 768 by 1024) and by 0.029 to 0.038 sideways. At 360, 390, 1024 and 1280 it holds. Main does the same the other way round, two lines to one, by 0.047 to 0.056 from 600 px. So it is old, and I passed the item on the same ground as in round 1. The cause: the heading measure is 18ch, and a ch is 15 percent wider in the fallback than in the web face (0.547 em against 0.477 em), so the box changes at the swap. The 404 h1 is the one heading whose whole text fits one box and not the other. Tried on the served page, not in the source: a break after "This page" in `404.html` line 20, as the page's h1 has after its first sentence, keeps two lines before and after the swap at 22 sizes from 320 to 1920 px, with no shift. With nothing held back, 30 loads of the 404 showed no shift, so it takes a slow connection to see it.
+- **A correction to round 1.** That shift was already in my round 1 run. The printout was cut short and I did not report it. Round 1's sentence "The 404: 0 entries" holds at 360, 390 and 1280 only.
+- **The ligature setting also joins T and h.** "The baseline is set." and the 404's "This page" now open with a joined Th. That makes the first 3.6 px narrower at 40 px and the second 4.6 px narrower at 52 px. It is the face's own standard ligature and it is well drawn, but nobody asked for it, so show it to the owner. The standard set of this file also holds TT, gg and the other f pairs (fb, ff, fh, fj, fk, fl, ft), which a later headline may meet. `DESIGN.md` line 79 names only fi.
+- **The read, again.** With the step titles and their numbers at 400, the steps no longer outweigh the serif h2 beside them. The sans at 600 now sets 85 of the 159 text elements, against 89 in round 1. The yellow Search block on phones and the field of marks are as they were.
+- **The fold at 390 by 844.** The fold now cuts the second snippet line of row 2. In round 1 that line ended 1 px under the fold. At 360 by 740 the fold still falls inside row 1, under its title.
+- **Two documents on the weight.** `DESIGN.md` line 63 still gives the owner's request as the reason the weight is not a bold. The spec now says the weight is the builder's choice and waits on the owner. One sentence in DESIGN.md would bring them in line.
+- **Left open on purpose, for the follow-up issue.** The fallback on systems without Georgia or Arial. The UI face moving text under the first screen at the swap, with the numbers of round 1 (`DESIGN.md` line 87 still says the swap does not move the page). The last h2, which still breaks as "The baseline is" and "set. Now to beat it." in the fallback. Headings under 345 px. Text at 200 percent. One more for that issue: from 345 to 350 px the h1 of the page takes four lines in the fallback and three after the swap, a shift of 0.039. From 351 px up it holds.
+- `npm test` (67 tests) and `npm run typecheck` pass.
+
+Not tested:
+
+- Safari, Firefox and real phones. Everything here is Chromium on macOS, the ligature setting included.
+- Android and any other system without Georgia or Arial.
+- Text rendering on Windows.
+- The deployed host and the CI run.
+- Screen readers.
+- `npm run eval:check`, and the offline row of the states table.
+- Checklist lines B3, D3, E1, E2, E4 and G, which this round was not asked to grade.
+
+### After round 2, by the builder
+
+Two things from round 2's notes went in after the verdict. No reviewer has graded them as a round.
+
+- The 404 headline now breaks after "This page" (`404.html` line 20), the change the reviewer tried on the served page. Measured again with the headline file held back for 1.5 s: two lines before and after the swap, no sideways scroll and no layout-shift entry at 360, 390, 620, 768, 900, 959, 960, 1024 and 1280 px, and at 844 by 390. `check_demo.py` passes on the 404.
+- `DESIGN.md` and the spec now name both ligatures the setting joins, fi and Th.

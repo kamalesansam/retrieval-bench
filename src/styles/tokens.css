@@ -10,20 +10,20 @@
   --skeleton-dark: color-mix(in srgb, var(--page) 14%, var(--dark));
 
   /* type: one job per family */
-  --font-display: "Sofia Sans Condensed", "Sofia Sans Condensed Fallback", sans-serif;
+  --font-display: "Cormorant Garamond", "Cormorant Garamond Fallback", Georgia, serif;
   --font-ui: "IBM Plex Sans", "IBM Plex Sans Fallback", system-ui, sans-serif;
 
   /* fluid sizes: slope = (max - min) / 890, intercept = min - slope * 390 */
-  --fs-hero: clamp(3.25rem, 1.826rem + 5.843vw, 6.5rem); /* 52 to 104 */
-  --fs-h2: clamp(2.5rem, 1.624rem + 3.596vw, 4.5rem); /* 40 to 72 */
+  --fs-hero: clamp(3.25rem, 2.154rem + 4.494vw, 5.75rem); /* 52 to 92 */
+  --fs-h2: clamp(2.5rem, 2.062rem + 1.798vw, 3.5rem); /* 40 to 56 */
   --fs-stat: clamp(2rem, 1.671rem + 1.348vw, 2.75rem); /* 32 to 44 */
   --fs-standfirst: clamp(1.1875rem, 1.051rem + 0.562vw, 1.5rem); /* 19 to 24 */
   --fs-prose: clamp(1.0625rem, 1.035rem + 0.112vw, 1.125rem); /* 17 to 18 */
   --fs-ui: 1rem;
   --fs-small: 0.875rem;
 
-  --lh-display: 1;
-  --lh-h2: 1.02;
+  --lh-display: 1.05;
+  --lh-h2: 1.08;
   --lh-standfirst: 1.35;
   --lh-prose: 1.45;
   --lh-ui: 1.4;
@@ -104,8 +104,10 @@ h1,
 h2 {
   max-width: var(--measure-display);
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: var(--ls-display);
+  /* Tracking switches ligatures off. Without its fi ligature the f of "five" runs into the dot of the i. */
+  font-feature-settings: "liga" 1;
   text-wrap: balance;
 }
 
@@ -120,7 +122,7 @@ h2 {
 }
 
 h3 {
-  font: 600 var(--fs-standfirst) / 1.3 var(--font-ui);
+  font: 400 var(--fs-standfirst) / 1.3 var(--font-ui);
 }
 
 p {

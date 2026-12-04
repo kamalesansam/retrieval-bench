@@ -26,7 +26,7 @@ function preloadDisplayFont(): Plugin {
     transformIndexHtml: {
       order: "post",
       handler(_html, ctx) {
-        const file = Object.keys(ctx.bundle ?? {}).find((name) => /sofia-sans-condensed-latin-700-normal.*\.woff2$/.test(name));
+        const file = Object.keys(ctx.bundle ?? {}).find((name) => /cormorant-garamond-latin-600-normal.*\.woff2$/.test(name));
         if (!file) return [];
         return [
           {
