@@ -106,7 +106,7 @@ Inputs: `public/data/corpus.json` (580 KB over the wire, on load), `public/data/
 
 ## Budget
 
-JS 20 KB gzipped in all (15 KB since the results file carries a second method's ranks). CSS 8 KB gzipped. Fonts 70 KB (the serif headline face is 7 KB heavier than the condensed one it replaced). No hero image. First view under 800 KB.
+JS 20 KB gzipped in all (15 KB since the results file carries a second method's ranks). CSS 8 KB gzipped. Fonts 71 KB (70,236 bytes in three files; the serif headline face is 7 KB heavier than the condensed one it replaced). No hero image. First view under 800 KB.
 
 ## Acceptance criteria
 
@@ -143,7 +143,8 @@ Dense search in the browser, hybrid and reranked retrieval (issues 2, 3 and 5). 
 
 - 2026-12-04, Sam: "make it look attractive, like the person should have a good experience, like a startup pitch, imagine like an investor is watching it".
 - 2026-12-04, Sam, on the rule list: "follow these btw and build it".
-- 2026-12-04, Sam, on the first headline face (Sofia Sans Condensed 700): it read as a game font. "find luxury typography". The headlines are now Cormorant Garamond 600, a display Garamond, with their sizes, leading and fallback measured again (issue 22). The owner's rules ask for the headline face in one bold weight; a 600 is this decision's one departure from that wording, and it is the owner's own. If it is withdrawn, the earlier face and scale are in commit a4b57a5.
+- 2026-12-04, Sam, on the first headline face (Sofia Sans Condensed 700): it read as a game font. "find luxury typography". The headlines are now Cormorant Garamond 600, a display Garamond, with their sizes, leading and fallback measured again (issue 22). If it is withdrawn, the earlier face and scale are in commit a4b57a5.
+- Waiting on Sam, default shipped: the headlines are set at 600, the semibold of the new face. The owner's rules ask for the headline face in one bold weight. The owner asked for the face, not for a weight: 600 is the builder's choice, because the bold of this face loses its fine strokes. Step titles and the four large figures are set at 400 for the same request.
 - No other exception to a rule has been asked for or taken.
 - Waiting on Sam, default shipped: the field of marks answers to a pointer only. Keyboard users reach the same questions through "Try a test question" and "Show one it misses".
 - Waiting on Sam, default shipped: the page has no analytics, and the way to reach Sam is the GitHub profile link in the footer.

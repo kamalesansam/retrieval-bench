@@ -38,10 +38,11 @@
   gap: var(--s6);
 }
 
+/* The headline's descenders hang under its last line, so the standfirst sits one step lower than the other gaps here. */
 .hero-copy {
   display: grid;
   align-content: start;
-  gap: var(--s4);
+  gap: var(--s5);
 }
 
 .standfirst {
@@ -521,7 +522,7 @@ tbody th {
 
 .steps > li::before {
   content: counter(step);
-  font: 600 var(--fs-standfirst) / 1.3 var(--font-ui);
+  font: 400 var(--fs-standfirst) / 1.3 var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
 
@@ -649,11 +650,6 @@ tbody th {
     grid-template-columns: 3fr 2fr;
     align-items: start;
     column-gap: var(--s7);
-  }
-
-  /* The headline's descenders hang under its last line, so the standfirst sits one step lower here. */
-  .hero-copy {
-    gap: var(--s5);
   }
 
   .split {

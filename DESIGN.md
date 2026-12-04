@@ -76,9 +76,9 @@ Scale, generated with `slope = (max - min) / 890`, `intercept = min - slope * 39
 
 Element rules:
 
-- **h1 and h2:** the voice, 600, sentence case, `line-height: 1.05` (h2 1.08), `letter-spacing: -0.015em`, `text-wrap: balance`, measure 18ch. The leading stays above 1 because the face's ascenders and descenders together span almost the whole em.
+- **h1 and h2:** the voice, 600, sentence case, `line-height: 1.05` (h2 1.08), `letter-spacing: -0.015em`, `text-wrap: balance`, measure 18ch. Tracking switches a face's ligatures off, and without its fi ligature the f of "five" runs into the dot of the i, so both headings turn ligatures back on (`font-feature-settings: "liga" 1`). The leading stays above 1 because the face's ascenders and descenders together span almost the whole em.
 - **Fit:** the sizes come from the measured width of the longest line of each heading: "paragraph back." is 6.02 em wide and "Wrong paragraph in," 7.82 em. At every width from 360 px each fits its column with at least 4 percent to spare, so the h1 holds three lines and every h2 two. No digits in an h1 or h2, except on the 404. Two words that must not be split sit in an inline block (`.keep`): they stay together when they fit and still wrap on a line too narrow for them.
-- **h3:** Plex Sans 600 at `--fs-standfirst`, `line-height: 1.3`.
+- **h3:** Plex Sans 400 at `--fs-standfirst`, `line-height: 1.3`. Step titles and their numbers sit beside a serif h2, so they are regular: at 600 they outweighed it.
 - **Standfirst:** Plex Sans 400 at `--fs-standfirst`, `line-height: 1.35`, measure 30rem.
 - **Recall figures:** Plex Sans 400 at `--fs-stat`, `line-height: 1.1`, `letter-spacing: -0.02em`.
 - **Paragraphs:** Plex Sans 400, `line-height: 1.45`, measure 34rem.
@@ -98,7 +98,7 @@ Element rules:
 - **Skeleton:** the same row markup with `color: transparent; background: var(--quiet)`, square. The swap moves nothing.
 - **Held space:** the result list is at least five rows tall and the status line three lines (4.5em) from first paint. The field's width and height are computed in the stylesheet from the number of marks. Text that appears only after a tap (the readout under the field and its button) holds no space.
 - **Quoted text:** paragraphs from the test set and words the visitor typed carry `data-quoted`. They are shown as they are and may wrap anywhere, so a pasted address never widens the page.
-- **Recall ladder:** a `dl`. Label in prose size on the left, figure in `--fs-stat` 600 on the right, rows separated by 1 px `--quiet` lines.
+- **Recall ladder:** a `dl`. Label in prose size on the left, figure in `--fs-stat` 400 on the right, rows separated by 1 px `--quiet` lines.
 - **Field of marks:** a canvas, one cell per test question in test-set order. Cells are 4, 5 or 6 px by the width of the field. A full square means the right paragraph came back first, a small square means it was in the top ten, an empty cell means it was not. A tapped cell is redrawn with its neighbours cleared and a 1 px `--fg` ring. Colours come from `--fg` only. The legend shows the three marks in the text colour.
 - **Steps:** an ordered list with real numbers. Step titles are h3. Step 3 is a table with the headers Word, Paragraphs with it and Weight, in fixed columns of 40, 30 and 30 percent, so only a word longer than its column breaks. The weight is a bar in `--fg` on `--quiet`, 8 px tall. The build writes the steps of the featured question into the HTML, so they are there from first paint.
 - **Roadmap:** an ordered list. Each title is a row link, with one line of text and a status word (Shipped, Next, Planned) in 14 px 600.
