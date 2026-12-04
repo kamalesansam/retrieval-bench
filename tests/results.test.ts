@@ -25,10 +25,9 @@ describe("methodSettings", () => {
     expect(methodSettings(method({ label: "BM25", params: { k1: 0.9, b: 0.4 } }))).toEqual(["k1 0.9", "b 0.4"]);
   });
 
-  it("names the model without its organisation, and says when it is the 8-bit build", () => {
-    const model = { id: "Xenova/all-MiniLM-L6-v2", revision: "abc", dims: 384 };
-    expect(methodSettings(method({ model: { ...model, dtype: "q8" } }))).toEqual(["all-MiniLM-L6-v2", "8-bit"]);
-    expect(methodSettings(method({ model: { ...model, dtype: "fp32" } }))).toEqual(["all-MiniLM-L6-v2"]);
+  it("names the model without its organisation", () => {
+    const model = { id: "Xenova/all-MiniLM-L6-v2", revision: "abc", dtype: "fp32", dims: 384 };
+    expect(methodSettings(method({ model }))).toEqual(["all-MiniLM-L6-v2"]);
   });
 });
 

@@ -34,10 +34,10 @@ async function loadEmbedder(attempts = 4): Promise<Embed> {
 }
 
 /**
- * One text per call, never a batch. A batch is padded to its longest text, and the 8-bit
- * model sets its rounding ranges from the whole batch, so a vector would depend on which
- * texts happened to share its batch. Alone, a text always gets the same vector on the
- * same machine, and it is also how the browser embeds a single question.
+ * One text per call, never a batch. A batch is padded to its longest text, so batching
+ * makes a vector depend on which texts happened to share its batch. Alone, a text always
+ * gets the same vector on the same machine, and it is also how a browser embeds a single
+ * question. The whole run is under a minute, so there is little speed to win back.
  */
 async function embedAll(embed: Embed, texts: readonly string[], what: string): Promise<Float32Array> {
   const started = performance.now();

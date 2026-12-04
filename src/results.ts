@@ -15,10 +15,7 @@ export interface Method {
 /** The settings that produced a method's numbers, in the words the page shows. */
 export function methodSettings(method: Method): string[] {
   const settings = Object.entries(method.params).map(([name, value]) => `${name} ${value}`);
-  if (method.model) {
-    settings.push(method.model.id.slice(method.model.id.lastIndexOf("/") + 1));
-    if (method.model.dtype === "q8") settings.push("8-bit");
-  }
+  if (method.model) settings.push(method.model.id.slice(method.model.id.lastIndexOf("/") + 1));
   return settings;
 }
 

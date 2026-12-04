@@ -13,13 +13,14 @@ export const RESULTS_PATH = "results/results.json";
 
 /**
  * The embedding model for dense retrieval. The revision is a commit of the model repo on
- * Hugging Face, so a silent update there cannot change the scores. "q8" is the 8-bit
- * build of the model, 23 MB, small enough for a browser to download on request.
+ * Hugging Face, so a silent update there cannot change the scores. "fp32" is the model at
+ * full precision: the 8-bit build ranked too differently from one processor to the next
+ * to be a benchmark (see the README, "Reproducing the dense numbers").
  */
 export const EMBEDDER = {
   model: "Xenova/all-MiniLM-L6-v2",
   revision: "751bff37182d3f1213fa05d7196b954e230abad9",
-  dtype: "q8",
+  dtype: "fp32",
   dims: 384,
   licence: "Apache-2.0",
 } as const;
