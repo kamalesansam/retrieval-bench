@@ -138,6 +138,8 @@ Dense search in the browser, hybrid and reranked retrieval (issues 2, 3 and 5). 
 - Footer links are link controls of 44 px under the legal sentence, not links inside it.
 - The file sizes on the page (580 KB and 260 KB) are typed by hand from the gzipped files. The scores are not: they come from the results file.
 - The results file drops the commit hash. It named a branch commit that a squash-merge removes.
+- Headings use the headline face's standard ligatures, so fi in "five" and Th in "The" and "This" are joined. Tracking alone would switch them off and leave the f of "five" touching its i.
+- The 404 headline breaks after "This page" at every width. Left to the browser it set on one line in the fallback face and on two after the swap on tablets, and the page moved.
 
 ## Owner decisions and exceptions
 
