@@ -60,7 +60,7 @@ Total 70,236 bytes. Both families are under the SIL Open Font License and are se
 
 The pairing sets a book face against an engineered text face. Cormorant Garamond is a display Garamond with long ascenders and a small body (x-height 0.39 and cap height 0.63 of the em, against 0.52 and 0.70 for Plex Sans), so it is used only large, for h1 and h2. Plex Sans has the higher x-height, so it carries everything under 17 px and every number. No line sets both faces at one size.
 
-The voice is one weight, 600. It is not a bold: the owner asked for a refined headline face on 2026-12-04 (see the spec), and a heavier cut of this face loses the fine strokes that make it one.
+The voice is one weight, 600. It is not a bold. The owner asked for a refined headline face on 2026-12-04, and the builder chose the semibold, because a heavier cut of this face loses the fine strokes that make it one. The weight waits on the owner's word (see the spec).
 
 Scale, generated with `slope = (max - min) / 890`, `intercept = min - slope * 390`:
 
