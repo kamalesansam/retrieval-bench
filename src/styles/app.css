@@ -450,6 +450,19 @@ tbody th {
   text-align: right;
 }
 
+#scores thead th {
+  vertical-align: bottom;
+}
+
+#scores .settings {
+  display: block;
+  font-weight: 400;
+}
+
+#scores .settings span {
+  white-space: nowrap;
+}
+
 .chart {
   display: grid;
   gap: var(--s1);
@@ -470,6 +483,10 @@ tbody th {
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
+}
+
+.chart .line-alt {
+  stroke-dasharray: 6 5;
 }
 
 .chart .dot {

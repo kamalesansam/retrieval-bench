@@ -1,4 +1,5 @@
-import { countOutcomes } from "./core/outcomes.ts";
+import { compareTopTen, countOutcomes } from "./core/outcomes.ts";
+import { DENSE_TOLERANCE } from "./core/reproduce.ts";
 import type { Results } from "./results.ts";
 
 const int = new Intl.NumberFormat("en");
@@ -12,8 +13,9 @@ const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (ch) => `&
  * Throws when a claim written in words in index.html is no longer true.
  */
 export function siteTokens(results: Results): Record<string, string> {
-  const method = results.methods[0];
-  if (!method) throw new Error("results.json has no method");
+  const method = results.methods.find((m) => m.id === "bm25");
+  const dense = results.methods.find((m) => m.id === "dense");
+  if (!method || !dense?.model) throw new Error("results.json needs a bm25 method and a dense method with its model");
   const recall = (k: number): number => {
     const value = method.metrics.recall[String(k)];
     if (value === undefined) throw new Error(`results.json has no recall@${k}`);
@@ -22,7 +24,11 @@ export function siteTokens(results: Results): Record<string, string> {
   if (recall(5) < 0.9) {
     throw new Error(`The proof headline says "nine times in ten", but recall@5 is ${recall(5)}. Rewrite the headline in index.html.`);
   }
+  if (!dense.metrics.curve.every((value, i) => value < (method.metrics.curve[i] ?? 0))) {
+    throw new Error('The page says BM25 finds more right paragraphs at every depth from one to twenty, but the recall curves no longer say so. Rewrite that sentence in index.html.');
+  }
   const counts = countOutcomes(method.ranks);
+  const overlap = compareTopTen(method.ranks, dense.ranks);
   const { question, steps } = results.featured;
   const passages = int.format(results.dataset.passages);
   return {
@@ -48,6 +54,10 @@ export function siteTokens(results: Results): Record<string, string> {
     nFirst: int.format(counts.first),
     nTop: int.format(counts.top),
     nMiss: int.format(counts.missed),
+    denseDims: String(dense.model.dims),
+    denseTolerance: String(DENSE_TOLERANCE.metric),
+    bm25Only: int.format(overlap.onlyA),
+    denseOnly: int.format(overlap.onlyB),
   };
 }
 
