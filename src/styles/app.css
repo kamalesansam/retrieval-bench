@@ -316,7 +316,7 @@ details[open] > summary .plus {
 
 .ladder dd {
   font-size: var(--fs-stat);
-  font-weight: 600;
+  font-weight: 400;
   line-height: 1.1;
   letter-spacing: -0.02em;
 }
@@ -649,6 +649,11 @@ tbody th {
     grid-template-columns: 3fr 2fr;
     align-items: start;
     column-gap: var(--s7);
+  }
+
+  /* The headline's descenders hang under its last line, so the standfirst sits one step lower here. */
+  .hero-copy {
+    gap: var(--s5);
   }
 
   .split {
