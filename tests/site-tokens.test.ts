@@ -17,7 +17,7 @@ function results(recall5: number, denseCurve = [0.5, 0.6]): Results {
         id: "dense",
         label: "Dense",
         params: {},
-        model: { id: "org/model", revision: "abc", dtype: "q8", dims: 384 },
+        model: { id: "org/model", revision: "abc", dtype: "fp32", dims: 384 },
         metrics: { queries: 6, recall: {}, mrr10: 0, ndcg10: 0, curve: denseCurve },
         // Against "1114b0": the last two are questions only Dense has in its top ten, the second is one only BM25 has.
         ranks: "1c1123",
@@ -62,7 +62,7 @@ describe("siteTokens", () => {
       nTop: "1",
       nMiss: "2",
       denseDims: "384",
-      denseTolerance: "0.002",
+      denseTolerance: "0.001",
       bm25Only: "1",
       denseOnly: "2",
     });

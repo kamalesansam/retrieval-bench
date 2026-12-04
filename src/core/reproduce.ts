@@ -4,10 +4,9 @@ import type { Summary } from "./metrics.ts";
  * How far a fresh run may be from the committed one and still count as reproduced.
  *
  * BM25 is integer counts and IEEE doubles, so it must match exactly on every machine.
- * The embedding model is not like that: its matrix code picks different instructions
- * on different CPUs, and the 8-bit model rounds along the way, so two machines produce
- * slightly different vectors. A few near-ties then swap places. The check allows that
- * much and no more.
+ * An embedding model's matrix code picks different instructions on different CPUs, so
+ * its vectors can differ in the last bits and a near-tie can swap places. The check
+ * allows that much and no more.
  */
 export interface Tolerance {
   /** Largest absolute difference allowed in any one metric (recall, MRR, nDCG, each curve point). */
@@ -19,10 +18,12 @@ export interface Tolerance {
 export const EXACT: Tolerance = { metric: 0, ranks: 0 };
 
 /**
- * What a fresh dense run may differ by. Set from measurement, not guessed: the README
- * section "Reproducing the dense numbers" has the differences seen between machines.
+ * What a fresh dense run may differ by. At full precision an Apple-silicon laptop and
+ * the x86 CI runner agreed on every one of the 10,570 ranks, so this is headroom for
+ * processors not yet seen, kept small. The README section "Reproducing the dense numbers"
+ * has the measurements, including the 8-bit model this would not have been enough for.
  */
-export const DENSE_TOLERANCE: Tolerance = { metric: 0.002, ranks: 0.01 };
+export const DENSE_TOLERANCE: Tolerance = { metric: 0.001, ranks: 0.005 };
 
 export interface Drift {
   /** Largest absolute difference over every figure in the two summaries. */
@@ -54,7 +55,7 @@ export function drift(a: { metrics: Summary; ranks: string }, b: { metrics: Summ
   return { metric, ranks: a.ranks.length === 0 ? 0 : changed / a.ranks.length };
 }
 
-/** The rounding slack keeps 0.002 from failing as 0.0020000000000000018. */
+/** The rounding slack keeps a difference that sits exactly on the limit from failing on its last binary digit. */
 export function within(d: Drift, tolerance: Tolerance): boolean {
   return d.metric <= tolerance.metric + 1e-9 && d.ranks <= tolerance.ranks + 1e-9;
 }

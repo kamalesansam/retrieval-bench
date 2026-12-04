@@ -64,9 +64,18 @@ flowchart LR
 
 BM25 is integer counts and IEEE doubles, so CI must reproduce its scores exactly, on any machine.
 
-An embedding model does not work like that. ONNX Runtime picks different instructions on different processors, and the 8-bit model rounds along the way, so two machines produce slightly different vectors and a few near-ties swap places. The check therefore has a stated tolerance for the dense method (`DENSE_TOLERANCE` in `src/core/reproduce.ts`): no metric may differ by more than 0.002, and at most 1% of questions may have their passage on a different rank. `npm run eval:check` prints the difference it saw.
+An embedding model gives no such promise: ONNX Runtime picks different instructions on different processors. So the first question was how far two machines actually disagree. The committed results come from an Apple-silicon laptop, and CI re-embeds all 12,637 texts on an x86 Linux runner and compares.
 
-DRIFT_PLACEHOLDER
+| Model build | Largest metric difference | Ranks that differ | CI run |
+| --- | --- | --- | --- |
+| 8-bit (`q8`), 23 MB | 0.0017 | 1,209 of 10,570 | [failed](https://github.com/kamalesansam/retrieval-bench/actions/runs/47276386519/job/144851042885) |
+| Full precision (`fp32`), 90 MB | 0.0000 | 0 of 10,570 | [passed](https://github.com/kamalesansam/retrieval-bench/actions/runs/47277020134/job/144853132686) |
+
+With the 8-bit build the summary metrics looked stable, but more than one question in ten had its passage on a different rank. A benchmark that stores a rank per question, and will later list the questions each method misses, cannot rest on that. At full precision the two machines agree on every rank, so that is what the eval runs.
+
+The check still has a small stated tolerance for the dense method, as headroom for processors not yet tried (`DENSE_TOLERANCE` in `src/core/reproduce.ts`): no metric may differ by more than 0.001, and at most 0.5% of questions may have their passage on a different rank. `npm run eval:check` prints the difference it saw.
+
+What this means for the browser search ([#2](https://github.com/kamalesansam/retrieval-bench/issues/2)): a 90 MB download is heavy for a web page, and the 23 MB build does not rank the same. That trade-off gets measured there, not assumed.
 
 ## Design
 
