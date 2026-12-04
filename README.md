@@ -61,7 +61,7 @@ npm run eval:check  # what CI runs: fail if results.json does not reproduce
 npm run dev         # the demo at http://localhost:5173/retrieval-bench/
 ```
 
-Node 24 runs the TypeScript scripts directly.
+Needs Node 26, the current LTS (`nvm use` reads `.nvmrc`). Node runs the TypeScript scripts directly, with no build step.
 
 ## Data and licences
 
