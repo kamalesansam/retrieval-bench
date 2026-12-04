@@ -28,6 +28,13 @@ jobs:
       - run: npm test
       - name: Build the corpus from the checksummed SQuAD release
         run: npm run data
+      - name: Cache the embedding model
+        uses: actions/cache@v6
+        with:
+          path: data/models
+          key: model-${{ hashFiles('scripts/source.ts') }}
+      - name: Embed every passage and question with the pinned model
+        run: npm run embed
       - name: Re-run the eval and compare with results/results.json
         run: npm run eval:check
       - run: npm run build
