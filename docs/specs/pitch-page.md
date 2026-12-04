@@ -106,7 +106,7 @@ Inputs: `public/data/corpus.json` (580 KB over the wire, on load), `public/data/
 
 ## Budget
 
-JS 20 KB gzipped in all (15 KB since the results file carries a second method's ranks). CSS 8 KB gzipped. Fonts 63 KB. No hero image. First view under 800 KB.
+JS 20 KB gzipped in all (15 KB since the results file carries a second method's ranks). CSS 8 KB gzipped. Fonts 70 KB (the serif headline face is 7 KB heavier than the condensed one it replaced). No hero image. First view under 800 KB.
 
 ## Acceptance criteria
 
@@ -115,7 +115,7 @@ JS 20 KB gzipped in all (15 KB since the results file carries a second method's 
 3. Two families, three files, sentence-case headlines, no italic, tabular numbers, nothing under 12 px, no digits in h1 or h2. (A3)
 4. Every number on the page equals `results/results.json`. (A4, A5)
 5. At 360 and 390 px there is no horizontal scroll, gutters are at least 16 px and every button, input and summary is at least 44 by 44 px. (B2)
-6. The h1 holds three lines at 360, 390 and 1280 px. (B1)
+6. The h1 holds three lines and every h2 two lines at 360, 390 and 1280 px. (B1)
 7. Nothing waits at opacity 0 for an observer. The hero search finishes in under 5 s and is skipped under reduced motion. (D1, D2)
 8. Every state in the table can be reached and reads as written. (D3)
 9. Keyboard only: every control is reachable, the focus ring is visible on both grounds, and the skip link works. (E3)
@@ -143,7 +143,8 @@ Dense search in the browser, hybrid and reranked retrieval (issues 2, 3 and 5). 
 
 - 2026-12-04, Sam: "make it look attractive, like the person should have a good experience, like a startup pitch, imagine like an investor is watching it".
 - 2026-12-04, Sam, on the rule list: "follow these btw and build it".
-- No exception to a rule has been asked for or taken.
+- 2026-12-04, Sam, on the first headline face (Sofia Sans Condensed 700): it read as a game font. "find luxury typography". The headlines are now Cormorant Garamond 600, a display Garamond, with their sizes, leading and fallback measured again (issue 22). The owner's rules ask for the headline face in one bold weight; a 600 is this decision's one departure from that wording, and it is the owner's own. If it is withdrawn, the earlier face and scale are in commit a4b57a5.
+- No other exception to a rule has been asked for or taken.
 - Waiting on Sam, default shipped: the field of marks answers to a pointer only. Keyboard users reach the same questions through "Try a test question" and "Show one it misses".
 - Waiting on Sam, default shipped: the page has no analytics, and the way to reach Sam is the GitHub profile link in the footer.
 - Waiting on Sam, default shipped: rule 40 is applied to the page's own copy. Paragraphs quoted from the test set keep their own punctuation.

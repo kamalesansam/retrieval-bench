@@ -58,7 +58,7 @@ flowchart LR
 - **One code path.** The eval and the demo import the same `src/core` modules, so the browser ranks exactly as the reported numbers were measured.
 - **Why Transformers.js.** It runs the same ONNX model in Node for the eval and in the browser for the demo, so the project stays in one language with no Python service to host.
 - **Numbers in the page.** The build fills the figures in the HTML from `results/results.json` and fails if a claim written in words stops being true (`src/site-tokens.ts`).
-- **Budget.** The demo ships about 15 KB of script and 63 KB of fonts (gzipped where it applies) and loads the 580 KB passage file once. The 260 KB question file loads only when you ask for a test question.
+- **Budget.** The demo ships about 15 KB of script and 70 KB of fonts (gzipped where it applies) and loads the 580 KB passage file once. The 260 KB question file loads only when you ask for a test question.
 
 ## Reproducing the dense numbers
 
@@ -99,7 +99,7 @@ Needs Node 26, the current LTS (`nvm use` reads `.nvmrc`). Node runs the TypeScr
 
 - Data: [SQuAD v1.1](https://rajpurkar.github.io/SQuAD-explorer/) by Rajpurkar, Zhang, Lopyrev and Liang (2016), licensed CC BY-SA 4.0. The derived passage and question files served by the demo carry the same licence. The raw file is downloaded at build time and not committed.
 - Model: [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) by the sentence-transformers project, in the [ONNX conversion by Xenova](https://huggingface.co/Xenova/all-MiniLM-L6-v2), Apache-2.0. It is downloaded at build time and not committed.
-- Fonts: Sofia Sans Condensed and IBM Plex Sans, SIL Open Font License, self-hosted through Fontsource.
+- Fonts: Cormorant Garamond and IBM Plex Sans, SIL Open Font License, self-hosted through Fontsource.
 - Code: MIT.
 
 ## What is next
