@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Results } from "../src/results.ts";
 import { fillTokens, percent, siteTokens } from "../src/site-tokens.ts";
 
-function results(recall5: number): Results {
+function results(recall5: number, denseCurve = [0.5, 0.6]): Results {
   return {
     dataset: { name: "t", url: "u", sha256: "s", licence: "l", passages: 2067, questions: 10570, articles: 48, vocabulary: 1, avgPassageTokens: 1 },
     methods: [
@@ -10,8 +10,17 @@ function results(recall5: number): Results {
         id: "bm25",
         label: "BM25",
         params: {},
-        metrics: { queries: 6, recall: { "1": 0.7546, "5": recall5, "10": 0.9377, "20": 0.9587 }, mrr10: 0, ndcg10: 0, curve: [] },
+        metrics: { queries: 6, recall: { "1": 0.7546, "5": recall5, "10": 0.9377, "20": 0.9587 }, mrr10: 0, ndcg10: 0, curve: [0.7, 0.8] },
         ranks: "1114b0",
+      },
+      {
+        id: "dense",
+        label: "Dense",
+        params: {},
+        model: { id: "org/model", revision: "abc", dtype: "fp32", dims: 384 },
+        metrics: { queries: 6, recall: {}, mrr10: 0, ndcg10: 0, curve: denseCurve },
+        // Against "1114b0": the last two are questions only Dense has in its top ten, the second is one only BM25 has.
+        ranks: "1c1123",
       },
     ],
     featured: {
@@ -52,11 +61,27 @@ describe("siteTokens", () => {
       nFirst: "3",
       nTop: "1",
       nMiss: "2",
+      denseDims: "384",
+      denseTolerance: "0.001",
+      bm25Only: "1",
+      denseOnly: "2",
     });
   });
 
   it("fails the build when the headline claim stops being true", () => {
     expect(() => siteTokens(results(0.8999))).toThrow(/nine times in ten/);
+  });
+});
+
+describe("siteTokens and the second method", () => {
+  it("fails the build when Dense stops trailing BM25 at some depth", () => {
+    expect(() => siteTokens(results(0.9102, [0.5, 0.8]))).toThrow(/every depth/);
+  });
+
+  it("needs both methods in the results file", () => {
+    const only = results(0.9102);
+    only.methods.pop();
+    expect(() => siteTokens(only)).toThrow(/dense method/);
   });
 });
 

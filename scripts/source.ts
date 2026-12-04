@@ -10,3 +10,22 @@ export const RAW_PATH = "data/raw/dev-v1.1.json";
 export const CORPUS_PATH = "public/data/corpus.json";
 export const QUESTIONS_PATH = "public/data/questions.json";
 export const RESULTS_PATH = "results/results.json";
+
+/**
+ * The embedding model for dense retrieval. The revision is a commit of the model repo on
+ * Hugging Face, so a silent update there cannot change the scores. "fp32" is the model at
+ * full precision: the 8-bit build ranked too differently from one processor to the next
+ * to be a benchmark (see the README, "Reproducing the dense numbers").
+ */
+export const EMBEDDER = {
+  model: "Xenova/all-MiniLM-L6-v2",
+  revision: "751bff37182d3f1213fa05d7196b954e230abad9",
+  dtype: "fp32",
+  dims: 384,
+  licence: "Apache-2.0",
+} as const;
+
+export const MODEL_CACHE = "data/models";
+export const PASSAGE_VECTORS_PATH = "data/vectors/passages.f32";
+export const QUESTION_VECTORS_PATH = "data/vectors/questions.f32";
+export const VECTORS_META_PATH = "data/vectors/meta.json";

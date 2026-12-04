@@ -1,5 +1,5 @@
 import type { Summary } from "../core/metrics.ts";
-import type { Results } from "../results.ts";
+import { methodSettings, type Results } from "../results.ts";
 import { recallChart } from "./chart.ts";
 import { byId, make } from "./dom.ts";
 
@@ -25,11 +25,15 @@ export function mountScores(results: Results): void {
     corner.scope = "col";
     head.append(corner);
     for (const method of results.methods) {
-      const params = Object.entries(method.params)
-        .map(([name, value]) => `${name} ${value}`)
-        .join(", ");
-      const th = make("th", undefined, params ? `${method.label} (${params})` : method.label);
+      // The name on one line and the settings under it, each setting kept whole, so a narrow column breaks between them.
+      const th = make("th", undefined, method.label);
       th.scope = "col";
+      const settings = methodSettings(method);
+      if (settings.length) {
+        const line = make("span", "settings");
+        settings.forEach((setting, i) => line.append(make("span", undefined, i < settings.length - 1 ? `${setting},` : setting), " "));
+        th.append(" ", line);
+      }
       head.append(th);
     }
     table.tHead?.replaceChildren(head);
@@ -46,14 +50,14 @@ export function mountScores(results: Results): void {
   }
 
   function watchChart(): void {
-    const first = results.methods[0];
-    if (!first) return;
+    const series = results.methods.map(({ label, metrics }) => ({ label, curve: metrics.curve }));
+    if (series.length === 0) return;
     let width = 0;
     const draw = () => {
       const next = Math.floor(box.clientWidth);
       if (next === 0 || next === width) return;
       width = next;
-      box.replaceChildren(recallChart(first.metrics.curve, first.label, width));
+      box.replaceChildren(recallChart(series, width));
     };
     new ResizeObserver(draw).observe(box);
     draw();

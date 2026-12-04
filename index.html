@@ -134,7 +134,7 @@
           <div class="split-wide">
             <p>
               A script in the repo produces every score on this page. Each pull request runs it again on all
-              {{questions}} questions, and the build fails if one score changes.
+              {{questions}} questions, and the build fails if the scores do not match the ones shown here.
             </p>
             <div class="links">
               <a class="textbtn" href="https://github.com/kamalesansam/retrieval-bench/blob/main/results/results.json">See the results file</a>
@@ -151,6 +151,19 @@
                   <tbody></tbody>
                 </table>
                 <p class="small">
+                  Dense is search by meaning. A small language model turns each question and each paragraph into
+                  {{denseDims}} numbers, and the paragraph whose numbers are closest comes first. On this test set BM25
+                  finds more right paragraphs, whether you read the top one or the top twenty.
+                </p>
+                <p class="small">
+                  The two miss different questions. Dense has the right paragraph in its top ten for {{denseOnly}}
+                  questions where BM25 does not, and BM25 for {{bm25Only}} where Dense does not.
+                </p>
+                <p class="small">
+                  A language model's arithmetic differs a little from one processor to the next. So the check lets each
+                  Dense score differ by {{denseTolerance}}, while every BM25 score has to match exactly.
+                </p>
+                <p class="small">
                   Recall@k is the share of questions whose paragraph is in the top k. MRR@10 averages one over the rank
                   of that paragraph, counting zero below rank 10. With one right paragraph per question, nDCG@10 is one
                   over log<sub>2</sub>(rank + 1).
@@ -161,7 +174,7 @@
                 </p>
                 <figure class="chart">
                   <div id="chart"></div>
-                  <figcaption class="small">Recall@k for k from 1 to 20.</figcaption>
+                  <figcaption class="small">Recall@k for k from 1 to 20. BM25 is the solid line and Dense is the dashed one.</figcaption>
                 </figure>
               </div>
             </details>

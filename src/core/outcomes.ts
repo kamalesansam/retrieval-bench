@@ -28,3 +28,28 @@ export function countOutcomes(code: string): Record<Outcome, number> {
   for (let i = 0; i < code.length; i++) counts[outcome(decodeRank(code, i))]++;
   return counts;
 }
+
+export interface TopTenOverlap {
+  both: number;
+  onlyA: number;
+  onlyB: number;
+  neither: number;
+}
+
+/**
+ * Sets two methods side by side, question by question: who has the right passage in the
+ * top ten. The two "only" counts are what a merged ranking could win back.
+ */
+export function compareTopTen(a: string, b: string): TopTenOverlap {
+  if (a.length !== b.length) throw new Error("the two methods were not scored on the same questions");
+  const counts: TopTenOverlap = { both: 0, onlyA: 0, onlyB: 0, neither: 0 };
+  for (let i = 0; i < a.length; i++) {
+    const hitA = outcome(decodeRank(a, i)) !== "missed";
+    const hitB = outcome(decodeRank(b, i)) !== "missed";
+    if (hitA && hitB) counts.both++;
+    else if (hitA) counts.onlyA++;
+    else if (hitB) counts.onlyB++;
+    else counts.neither++;
+  }
+  return counts;
+}

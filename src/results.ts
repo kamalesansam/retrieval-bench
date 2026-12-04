@@ -1,5 +1,24 @@
 import type { Summary } from "./core/metrics.ts";
 
+/** One retrieval method and what it scored. */
+export interface Method {
+  id: string;
+  label: string;
+  params: Record<string, number>;
+  /** The embedding model, for methods that use one. The revision is a commit of the model's repository. */
+  model?: { id: string; revision: string; dtype: string; dims: number };
+  metrics: Summary;
+  /** Where each question's right passage ranked, one character per question (see core/outcomes.ts). */
+  ranks: string;
+}
+
+/** The settings that produced a method's numbers, in the words the page shows. */
+export function methodSettings(method: Method): string[] {
+  const settings = Object.entries(method.params).map(([name, value]) => `${name} ${value}`);
+  if (method.model) settings.push(method.model.id.slice(method.model.id.lastIndexOf("/") + 1));
+  return settings;
+}
+
 /** Shape of results/results.json, written by scripts/eval.ts and read by the demo and the build. */
 export interface Results {
   dataset: {
@@ -13,14 +32,7 @@ export interface Results {
     vocabulary: number;
     avgPassageTokens: number;
   };
-  methods: Array<{
-    id: string;
-    label: string;
-    params: Record<string, number>;
-    metrics: Summary;
-    /** Where each question's right passage ranked, one character per question (see core/outcomes.ts). */
-    ranks: string;
-  }>;
+  methods: Method[];
   /** The test question the demo runs on load. The eval fails if its passage is not ranked first. */
   featured: {
     /** Position in questions.json, counted from 0. */
