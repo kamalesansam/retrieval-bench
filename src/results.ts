@@ -8,6 +8,8 @@ export interface Method {
   /** The embedding model, for methods that use one. The revision is a commit of the model's repository. */
   model?: { id: string; revision: string; dtype: string; dims: number };
   metrics: Summary;
+  /** The same metrics on the report part only: the questions that played no part in choosing any setting. */
+  heldOut: Summary;
   /** Where each question's right passage ranked, one character per question (see core/outcomes.ts). */
   ranks: string;
 }
@@ -33,6 +35,16 @@ export interface Results {
     avgPassageTokens: number;
   };
   methods: Method[];
+  /** How the questions were divided, article by article (see core/split.ts). */
+  split: { seed: number; tuneArticles: number; reportArticles: number; tuneQuestions: number; reportQuestions: number };
+  /** Every setting that was tried, with its nDCG@10 on the tuning part. The highest was taken. */
+  tuning: {
+    objective: string;
+    bm25: Array<{ k1: number; b: number; ndcg10: number }>;
+    rrf: { depth: number; grid: Array<{ k: number; ndcg10: number }> };
+  };
+  /** BM25 with one decision undone, scored on both parts, to show what each decision was worth. */
+  ablations: Array<{ id: string; label: string; tune: Summary; report: Summary }>;
   /** The test question the demo runs on load. The eval fails if its passage is not ranked first. */
   featured: {
     /** Position in questions.json, counted from 0. */
