@@ -10,10 +10,16 @@ export const STOPWORDS: ReadonlySet<string> = new Set([
 
 const MARKS = /\p{M}+/gu;
 const SEPARATORS = /[^\p{L}\p{N}]+/u;
+/**
+ * A possessive 's, with a straight or a curly apostrophe, at the end of a word. Without this,
+ * "body's" splits into "body" and a lone "s", and that "s" matches every possessive in the corpus.
+ */
+const POSSESSIVE = /(?<=[\p{L}\p{N}])['\u2019]s(?![\p{L}\p{N}])/gu;
 
-const fold = (text: string): string[] => text.normalize("NFKD").replace(MARKS, "").toLowerCase().split(SEPARATORS);
+const fold = (text: string): string[] =>
+  text.normalize("NFKD").replace(MARKS, "").toLowerCase().replace(POSSESSIVE, "").split(SEPARATORS);
 
-/** Lowercase, fold accents, split on anything that is not a letter or digit, drop stopwords. */
+/** Lowercase, fold accents, drop a possessive 's, split on anything that is not a letter or digit, drop stopwords. */
 export function tokenize(text: string): string[] {
   const out: string[] = [];
   for (const token of fold(text)) {

@@ -24,6 +24,14 @@ describe("Bm25Index", () => {
     expect(index.idf("unseen")).toBeCloseTo(Math.log(1 + 4.5 / 0.5));
   });
 
+  it("ranks the same after a change of settings as an index built with them", () => {
+    const rebuilt = Bm25Index.fromTexts(docs, { k1: 0.6, b: 0.2 });
+    const shared = index.withParams({ k1: 0.6, b: 0.2 });
+    expect(shared.search("cats and dogs sat", 4)).toEqual(rebuilt.search("cats and dogs sat", 4));
+    expect(shared.vocabularySize).toBe(index.vocabularySize);
+    expect(index.params).toEqual({ k1: 1.2, b: 0.75 });
+  });
+
   it("matches a hand-computed score", () => {
     const [hit] = index.search("mat", 1);
     const idf = Math.log(1 + 3.5 / 1.5);

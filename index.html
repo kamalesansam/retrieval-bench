@@ -153,15 +153,25 @@
                 <p class="small">
                   Dense is search by meaning. A small language model turns each question and each paragraph into
                   {{denseDims}} numbers, and the paragraph whose numbers are closest comes first. On this test set BM25
-                  finds more right paragraphs, whether you read the top one or the top twenty.
+                  finds more right paragraphs than Dense, whether you read the top one or the top twenty.
                 </p>
                 <p class="small">
                   The two miss different questions. Dense has the right paragraph in its top ten for {{denseOnly}}
                   questions where BM25 does not, and BM25 for {{bm25Only}} where Dense does not.
                 </p>
                 <p class="small">
+                  Hybrid merges the two rankings by position, so a paragraph near the top of either list rises. It has
+                  the right paragraph in its top ten for {{hybridR10}} of the questions, against {{r10}} for BM25. BM25
+                  alone still puts it first a little more often.
+                </p>
+                <p class="small">
+                  The settings of BM25 and Hybrid were picked on {{tuneQuestions}} of the questions, taken from half of
+                  the articles. On the other {{reportQuestions}}, which had no say in the choice, the top-ten figures
+                  are {{heldOutHybrid}} for Hybrid, {{heldOutBm25}} for BM25 and {{heldOutDense}} for Dense.
+                </p>
+                <p class="small">
                   A language model's arithmetic differs a little from one processor to the next. So the check lets each
-                  Dense score differ by {{denseTolerance}}, while every BM25 score has to match exactly.
+                  Dense and Hybrid score differ by {{denseTolerance}}, while every BM25 score has to match exactly.
                 </p>
                 <p class="small">
                   Recall@k is the share of questions whose paragraph is in the top k. MRR@10 averages one over the rank
@@ -174,7 +184,10 @@
                 </p>
                 <figure class="chart">
                   <div id="chart"></div>
-                  <figcaption class="small">Recall@k for k from 1 to 20. BM25 is the solid line and Dense is the dashed one.</figcaption>
+                  <figcaption class="small">
+                    <p>Recall@k for k from 1 to 20.</p>
+                    <ul class="legend" id="chart-legend"></ul>
+                  </figcaption>
                 </figure>
               </div>
             </details>
@@ -280,9 +293,9 @@
                 <p>Embeddings match a question to a paragraph even when they share no words.</p>
               </li>
               <li>
-                <a href="https://github.com/kamalesansam/retrieval-bench/issues/5">Both at once</a>
-                <span class="state">Planned</span>
-                <p>Keyword and meaning rankings merged into one list.</p>
+                <a href="https://github.com/kamalesansam/retrieval-bench/pull/25">Both at once</a>
+                <span class="state">Shipped</span>
+                <p>Keyword and meaning rankings merged into one list, scored on every test question.</p>
               </li>
               <li>
                 <a href="https://github.com/kamalesansam/retrieval-bench/issues/3">A second read</a>

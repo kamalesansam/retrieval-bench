@@ -13,14 +13,24 @@ export interface Series {
   curve: readonly number[];
 }
 
-/** Where the name of a line sits, so that it never lies on a line. */
-const LABEL_K = 5;
+/** One class per line, in the order of the series: solid, dashed, dotted. */
+const STROKES = ["line", "line line-dash", "line line-dot"];
+
+const stroke = (i: number): string => STROKES[i % STROKES.length]!;
+
+/** A short piece of line `i`, to sit beside its name in the legend under the chart. */
+export function lineSample(i: number): SVGSVGElement {
+  const svg = el("svg", { viewBox: "0 0 32 12", width: 32, height: 12, class: "sample", "aria-hidden": "true" });
+  svg.append(el("path", { d: "M1,6 L31,6", class: stroke(i) }));
+  return svg;
+}
 
 /**
  * Line chart of recall@k, one line per method, drawn at the given pixel width so text keeps
  * its real size on a phone. The y axis starts at the nearest tenth below the lowest value so
- * the shapes are readable; ticks are labelled. The first method is the solid line and the
- * others are dashed: line style and a name on the line tell them apart, never a colour.
+ * the shapes are readable; ticks are labelled. Line style tells the methods apart, never a
+ * colour: solid, dashed, dotted, named in the legend under the chart. Three curves run too
+ * close on a phone for a name on each line.
  * The exact values are in the table above the chart and in the description for screen readers.
  */
 export function recallChart(series: readonly Series[], width: number): SVGSVGElement {
@@ -52,21 +62,12 @@ export function recallChart(series: readonly Series[], width: number): SVGSVGEle
     el("text", { x: 14, y: (m.top + h - m.bottom) / 2, class: "axis", "text-anchor": "middle", transform: `rotate(-90 14 ${(m.top + h - m.bottom) / 2})` }, "recall"),
   );
 
-  // Every curve rises to the right and flattens. So the space above and to the left of the
-  // highest line is free, and so is the space below and to the right of the lowest one.
-  const at = Math.min(LABEL_K, points);
-  const highest = Math.max(...series.map((s) => s.curve[at - 1] ?? 0));
-  series.forEach(({ label, curve }, i) => {
+  series.forEach(({ curve }, i) => {
     const d = curve.map((v, j) => `${j === 0 ? "M" : "L"}${x(j + 1).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-    svg.append(el("path", { d, class: i === 0 ? "line" : "line line-alt" }));
+    svg.append(el("path", { d, class: stroke(i) }));
     for (const k of [1, 5, 10, 20].filter((k) => k <= curve.length)) {
       svg.append(el("circle", { cx: x(k), cy: y(curve[k - 1]!), r: 4, class: "dot" }));
     }
-    const v = curve[at - 1] ?? 0;
-    const above = v === highest;
-    svg.append(
-      el("text", { x: x(at) + (above ? -8 : 8), y: y(v) + (above ? -10 : 22), class: "value", "text-anchor": above ? "end" : "start" }, label),
-    );
   });
   return svg;
 }
