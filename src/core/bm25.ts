@@ -7,8 +7,14 @@ export interface Bm25Params {
   b: number;
 }
 
-/** Anserini's BM25 defaults. Not tuned on SQuAD; tuning on a held-out split is issue #5. */
-export const DEFAULT_PARAMS: Bm25Params = { k1: 0.9, b: 0.4 };
+/** Anserini's BM25 defaults, the usual starting point. The eval keeps scoring them as a reference. */
+export const ANSERINI_PARAMS: Bm25Params = { k1: 0.9, b: 0.4 };
+
+/**
+ * The settings every search here uses. scripts/eval.ts picks them from a grid on the tuning
+ * part of the questions and fails if the grid stops picking these.
+ */
+export const DEFAULT_PARAMS: Bm25Params = { k1: 0.9, b: 0.75 };
 
 export interface Hit {
   doc: number;
@@ -25,8 +31,8 @@ export class Bm25Index {
   readonly params: Bm25Params;
   readonly docCount: number;
   readonly avgDocLength: number;
-  private readonly docLengths: Int32Array;
-  private readonly postings: Map<string, Postings>;
+  private docLengths: Int32Array;
+  private postings: Map<string, Postings>;
 
   /** Tokenises each text and builds the index. */
   static fromTexts(texts: readonly string[], params: Bm25Params = DEFAULT_PARAMS): Bm25Index {
@@ -67,6 +73,15 @@ export class Bm25Index {
     for (const [term, list] of lists) {
       this.postings.set(term, { docs: Int32Array.from(list.docs), tfs: Int32Array.from(list.tfs) });
     }
+  }
+
+  /** The same index with other settings. The postings are shared, so trying a grid of settings is cheap. */
+  withParams(params: Bm25Params): Bm25Index {
+    const copy = new Bm25Index([], params);
+    Object.assign(copy, { docCount: this.docCount, avgDocLength: this.avgDocLength });
+    copy.docLengths = this.docLengths;
+    copy.postings = this.postings;
+    return copy;
   }
 
   get vocabularySize(): number {
