@@ -1,6 +1,6 @@
 import type { Summary } from "../core/metrics.ts";
 import { methodSettings, type Results } from "../results.ts";
-import { recallChart } from "./chart.ts";
+import { lineSample, recallChart } from "./chart.ts";
 import { byId, make } from "./dom.ts";
 
 const ROWS: Array<[string, (metrics: Summary) => number | undefined]> = [
@@ -52,6 +52,13 @@ export function mountScores(results: Results): void {
   function watchChart(): void {
     const series = results.methods.map(({ label, metrics }) => ({ label, curve: metrics.curve }));
     if (series.length === 0) return;
+    byId<HTMLUListElement>("chart-legend").replaceChildren(
+      ...series.map(({ label }, i) => {
+        const item = make("li");
+        item.append(lineSample(i), label);
+        return item;
+      }),
+    );
     let width = 0;
     const draw = () => {
       const next = Math.floor(box.clientWidth);

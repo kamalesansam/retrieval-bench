@@ -15,7 +15,9 @@ const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (ch) => `&
 export function siteTokens(results: Results): Record<string, string> {
   const method = results.methods.find((m) => m.id === "bm25");
   const dense = results.methods.find((m) => m.id === "dense");
+  const hybrid = results.methods.find((m) => m.id === "hybrid");
   if (!method || !dense?.model) throw new Error("results.json needs a bm25 method and a dense method with its model");
+  if (!hybrid) throw new Error("results.json needs a hybrid method");
   const recall = (k: number): number => {
     const value = method.metrics.recall[String(k)];
     if (value === undefined) throw new Error(`results.json has no recall@${k}`);
@@ -26,6 +28,13 @@ export function siteTokens(results: Results): Record<string, string> {
   }
   if (!dense.metrics.curve.every((value, i) => value < (method.metrics.curve[i] ?? 0))) {
     throw new Error('The page says BM25 finds more right paragraphs at every depth from one to twenty, but the recall curves no longer say so. Rewrite that sentence in index.html.');
+  }
+  const topTen = (summary: { recall: Record<string, number> }): number => summary.recall["10"] ?? 0;
+  if (topTen(hybrid.metrics) <= topTen(method.metrics) || topTen(hybrid.heldOut) <= topTen(method.heldOut)) {
+    throw new Error("The page says Hybrid has more right paragraphs in its top ten than BM25, but the results no longer say so. Rewrite that paragraph in index.html.");
+  }
+  if ((hybrid.metrics.recall["1"] ?? 0) >= recall(1)) {
+    throw new Error("The page says BM25 alone puts the right paragraph first more often than Hybrid, but the results no longer say so. Rewrite that sentence in index.html.");
   }
   const counts = countOutcomes(method.ranks);
   const overlap = compareTopTen(method.ranks, dense.ranks);
@@ -58,6 +67,12 @@ export function siteTokens(results: Results): Record<string, string> {
     denseTolerance: String(DENSE_TOLERANCE.metric),
     bm25Only: int.format(overlap.onlyA),
     denseOnly: int.format(overlap.onlyB),
+    hybridR10: percent(topTen(hybrid.metrics)),
+    tuneQuestions: int.format(results.split.tuneQuestions),
+    reportQuestions: int.format(results.split.reportQuestions),
+    heldOutBm25: percent(topTen(method.heldOut)),
+    heldOutDense: percent(topTen(dense.heldOut)),
+    heldOutHybrid: percent(topTen(hybrid.heldOut)),
   };
 }
 

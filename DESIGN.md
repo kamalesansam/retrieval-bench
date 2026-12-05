@@ -148,7 +148,7 @@ Tokens at a glance: `--page #eef1f3`, `--dark #1d2126`, `--accent #ffd60a`, voic
 
 Prompts that work:
 
-1. "Add the dense retriever to the proof band: a second column in the metrics table and a dashed second line on the recall curve with a direct label. No new colour."
+1. "Add the dense retriever to the proof band: a second column in the metrics table and a dashed second line on the recall curve, named in the legend under the chart. No new colour."
 2. "Add a method switch to the search as text buttons. The right paragraph stays an inverted row."
 3. "Mark the roadmap step for issue 2 as Shipped and link its pull request."
 

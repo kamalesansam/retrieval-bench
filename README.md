@@ -1,6 +1,6 @@
 # retrieval-bench
 
-Measures how well different retrievers find the right passage for a RAG system, on the SQuAD v1.1 dev set, with the same search running live in the browser. Today it scores two retrievers: a BM25 baseline written from scratch and dense retrieval with a small embedding model. Hybrid and reranked retrieval follow in the open issues.
+Measures how well different retrievers find the right passage for a RAG system, on the SQuAD v1.1 dev set, with the same search running live in the browser. Today it scores three retrievers: a BM25 baseline written from scratch, dense retrieval with a small embedding model, and a hybrid that merges the two rankings. Reranked retrieval follows in the open issues.
 
 **Live demo:** https://kamalesansam.github.io/retrieval-bench/
 
@@ -15,6 +15,8 @@ A RAG answer can only be as good as the passages handed to the model. Retrieval 
 - Builds a corpus from SQuAD v1.1 dev: each of the 2,067 paragraphs is a passage, each of the 10,570 questions is a query, and the paragraph a question was written from is its relevant passage.
 - Ranks passages with Okapi BM25 over an inverted index written in TypeScript, with no search library.
 - Ranks them a second way with dense retrieval: every passage and question is embedded with `all-MiniLM-L6-v2` through Transformers.js, and passages are ordered by cosine similarity.
+- Merges the two rankings with reciprocal rank fusion, which uses only the position of a passage in each list.
+- Picks every setting on one half of the articles and reports each method again on the other half alone.
 - Scores every question, for each method, with recall@1, 5, 10 and 20, MRR@10 and nDCG@10.
 - Runs the BM25 index in the browser. The page runs one test question by itself, draws where each of the 10,570 questions landed, and explains every search step by step with the real word counts.
 
@@ -22,14 +24,55 @@ A RAG answer can only be as good as the passages handed to the model. Retrieval 
 
 | Method | Recall@1 | Recall@5 | Recall@10 | Recall@20 | MRR@10 | nDCG@10 |
 | --- | --- | --- | --- | --- | --- | --- |
-| BM25 (k1 0.9, b 0.4) | 0.755 | 0.910 | 0.938 | 0.959 | 0.822 | 0.850 |
+| BM25 (k1 0.9, b 0.75) | 0.761 | 0.911 | 0.941 | 0.960 | 0.826 | 0.854 |
 | Dense (all-MiniLM-L6-v2) | 0.625 | 0.865 | 0.920 | 0.953 | 0.728 | 0.775 |
+| Hybrid (k 2) | 0.756 | 0.952 | 0.974 | 0.987 | 0.843 | 0.875 |
 
-Source: [`results/results.json`](results/results.json), written by `npm run eval` on 2026-12-04 over all 10,570 dev questions. The file also holds the rank of every question's passage for each method, which the demo draws. CI rebuilds the corpus from the checksummed download, embeds everything again and fails if the file does not reproduce (see "Reproducing the dense numbers"). A unit test fails if this table stops matching the file.
+Source: [`results/results.json`](results/results.json), written by `npm run eval` on 2026-12-05 over all 10,570 dev questions. The file also holds the rank of every question's passage for each method, which the demo draws. CI rebuilds the corpus from the checksummed download, embeds everything again, repeats the tuning and fails if the file does not reproduce (see "Reproducing the dense numbers"). Unit tests fail if a table in this README stops matching the file.
+
+**Merging the two rankings puts the right passage in the top ten for 97.4% of questions, against 94.1% for BM25 alone.** Hybrid has it there for 394 questions that BM25 misses and loses 37 that BM25 had. The gain is in recall from rank 2 down. At rank 1 BM25 alone is still slightly ahead (0.761 against 0.756): fusion pulls a passage that both lists like above one that only BM25 ranks first, and on SQuAD BM25's first pick is usually right.
 
 **BM25 beats the embedding model at every cut-off from 1 to 20.** That fits how SQuAD was made: annotators wrote each question while looking at its paragraph, so questions reuse the paragraph's words, and matching words is what BM25 does. The DPR paper gives the same reason for BM25's lead on SQuAD.
 
-**The two fail on different questions, which is the case for combining them.** Dense has the right passage in its top ten for 474 questions where BM25 does not, BM25 has it for 659 that Dense misses, and 185 questions are outside the top ten of both. A merged ranking ([#5](https://github.com/kamalesansam/retrieval-bench/issues/5)) can win back some of the first two groups.
+**The two fail on different questions, which is why merging them works.** Dense has the right passage in its top ten for 442 questions where BM25 does not, BM25 has it for 657 that Dense misses, and 187 questions are outside the top ten of both.
+
+### On questions that had no say in the settings
+
+BM25's `k1` and `b` and the fusion constant `k` were picked on data, so a score on that same data would flatter them. The 48 articles are shuffled with a fixed seed and halved (`src/core/split.ts`): the 4,760 questions of one half are the tuning part, and the 5,810 questions of the other half are the report part. The split is by article, because questions from one article share paragraphs and wording. Every choice below maximises nDCG@10 on the tuning part. The report part is scored once, after the choices are made.
+
+| Report part only | Recall@1 | Recall@5 | Recall@10 | Recall@20 | MRR@10 | nDCG@10 |
+| --- | --- | --- | --- | --- | --- | --- |
+| BM25 | 0.739 | 0.903 | 0.935 | 0.957 | 0.811 | 0.841 |
+| Dense | 0.610 | 0.856 | 0.916 | 0.952 | 0.716 | 0.764 |
+| Hybrid | 0.733 | 0.948 | 0.972 | 0.986 | 0.828 | 0.864 |
+
+The order of the methods is the same as on all questions, and Hybrid's lead in the top ten holds: 0.972 against 0.935. Dense has no setting and still scores lower here than on all questions, so the report half is simply the harder half, not a sign of overfitting.
+
+What each BM25 decision was worth, undone one at a time:
+
+| BM25 variant | nDCG@10, tuning part | nDCG@10, report part | Recall@10, report part |
+| --- | --- | --- | --- |
+| As shipped (k1 0.9, b 0.75, possessive s dropped) | 0.8704 | 0.8412 | 0.9348 |
+| BM25 at the Anserini defaults (k1 0.9, b 0.4) | 0.8666 | 0.8372 | 0.9325 |
+| The same, with the possessive s indexed as a term | 0.8664 | 0.8370 | 0.9320 |
+
+- **Length normalisation.** A grid of 25 settings (`k1` from 0.6 to 1.8, `b` from 0.2 to 0.9) picked `k1 0.9, b 0.75` on the tuning part. The gain carried over to the report part: nDCG@10 from 0.8372 to 0.8412.
+- **The possessive s** ([#10](https://github.com/kamalesansam/retrieval-bench/issues/10)). The tokeniser used to split "body's" into "body" and a lone "s", which then matched every possessive in the corpus. Dropping it is a correctness fix for the demo's highlighting more than a score change: nDCG@10 on the tuning part went from 0.8664 to 0.8666, and it did not hurt the report part.
+
+The fusion constant, each value scored on the tuning part with the top 100 of each ranking merged:
+
+| k | nDCG@10, tuning part |
+| --- | --- |
+| 1 | 0.8893 |
+| 2 | 0.8898 |
+| 5 | 0.8852 |
+| 10 | 0.8816 |
+| 20 | 0.8770 |
+| 40 | 0.8733 |
+| 60 | 0.8711 |
+| 100 | 0.8701 |
+
+The usual default is 60, from the paper that introduced the method, where many rankings of similar quality were merged. Here there are two rankings and one is clearly stronger at the top, so a small `k`, which lets the head of each list count for more, does better. The eval fails if the grid stops picking the constants in the code (`DEFAULT_PARAMS`, `RRF_K`).
 
 Read these as numbers for this corpus. The 2,067 passages come from only 48 articles, so a question's article title words narrow the search a lot. Open-domain retrieval over all of Wikipedia is much harder: the DPR paper (Karpukhin et al., 2020, Table 2) reports BM25 top-20 accuracy of 68.8% on SQuAD in that setting.
 
@@ -43,14 +86,15 @@ flowchart LR
   V --> W[data/vectors<br>384 float32 per text]
   C --> D[scripts/eval.ts]
   W --> D
-  D --> E[results/results.json]
+  D -->|tune on half the articles,<br>report on the other half| E[results/results.json]
   C --> F[Demo: BM25 index in the browser]
   E --> F
 ```
 
-- **Tokeniser.** Unicode NFKD, combining marks removed, lowercased, split on anything that is not a letter or digit, then Lucene's 33 English stopwords removed. No stemming yet: it would change the numbers, and choosing it on the dev set would be tuning on the test data. Question words such as "what" stay; IDF already discounts them. This leaves 22,950 distinct terms and 85 tokens per passage on average.
-- **BM25.** Lucene's form of IDF, `ln(1 + (N - df + 0.5) / (df + 0.5))`, which never goes negative. Each distinct query term counts once. `k1 0.9` and `b 0.4` are the Anserini defaults, left untuned until there is a held-out split (#5). Ties break on passage id, so runs are deterministic.
+- **Tokeniser.** Unicode NFKD, combining marks removed, lowercased, a possessive 's dropped, split on anything that is not a letter or digit, then Lucene's 33 English stopwords removed. No stemming yet: it would change the numbers, and choosing it on the dev set would be tuning on the test data. Question words such as "what" stay; IDF already discounts them. This leaves 22,950 distinct terms and 85 tokens per passage on average.
+- **BM25.** Lucene's form of IDF, `ln(1 + (N - df + 0.5) / (df + 0.5))`, which never goes negative. Each distinct query term counts once. `k1 0.9` and `b 0.75` were picked on the tuning part (see Results); the Anserini defaults, `k1 0.9` and `b 0.4`, are still scored as a reference. Ties break on passage id, so runs are deterministic.
 - **Dense retrieval.** `Xenova/all-MiniLM-L6-v2`, a 6-layer sentence embedding model, run in Node through Transformers.js (`@huggingface/transformers`) on ONNX Runtime. Token vectors are mean-pooled and scaled to length 1, so a dot product is the cosine similarity. The search is exact: all 2,067 passages are scored for every question, with no approximate index, so the index adds no error of its own. Passages go in as the same text BM25 sees, with no title added. Nine passages are longer than the model's 512 tokens and are cut there.
+- **Hybrid retrieval.** Reciprocal rank fusion (Cormack, Clarke and Büttcher, 2009): a passage scores `1 / (k + rank)` in each list that has it, and the sums are sorted. Only ranks go in, so a BM25 score and a cosine similarity never have to share a scale. The top 100 of each ranking are merged, a fixed depth that was not tuned. The live search in the browser is still BM25 alone until the embedding model runs there (#2).
 - **Full precision, not the 8-bit model.** The model also ships as a 23 MB 8-bit build, which is the natural pick for a browser. The first version of this eval used it, and CI refused the result: see "Reproducing the dense numbers". The eval now runs the model at full precision (90 MB).
 - **One text per call.** A batch is padded to its longest text, which makes a vector depend on what else was in its batch. Each text is embedded alone, so a vector depends only on its own text, and that is also what a browser does with one question. The whole run takes under a minute.
 - **Pinned model.** The model revision is a commit hash of its Hugging Face repository (`scripts/source.ts`), and it is written into `results/results.json` beside the scores.
@@ -58,7 +102,7 @@ flowchart LR
 - **One code path.** The eval and the demo import the same `src/core` modules, so the browser ranks exactly as the reported numbers were measured.
 - **Why Transformers.js.** It runs the same ONNX model in Node for the eval and in the browser for the demo, so the project stays in one language with no Python service to host.
 - **Numbers in the page.** The build fills the figures in the HTML from `results/results.json` and fails if a claim written in words stops being true (`src/site-tokens.ts`).
-- **Budget.** The demo ships about 15 KB of script and about 70 KB of fonts (gzipped where it applies) and loads the 580 KB passage file once. The 260 KB question file loads only when you ask for a test question.
+- **Budget.** The demo ships about 19 KB of script and about 70 KB of fonts (gzipped where it applies) and loads the 580 KB passage file once. The 260 KB question file loads only when you ask for a test question.
 
 ## Reproducing the dense numbers
 
@@ -73,7 +117,7 @@ An embedding model gives no such promise: ONNX Runtime picks different instructi
 
 With the 8-bit build the summary metrics looked stable, but more than one question in ten had its passage on a different rank. A benchmark that stores a rank per question, and will later list the questions each method misses, cannot rest on that. At full precision the two machines agree on every rank, so that is what the eval runs.
 
-The check still has a small stated tolerance for the dense method, as headroom for processors not yet tried (`DENSE_TOLERANCE` in `src/core/reproduce.ts`): no metric may differ by more than 0.001, and at most 0.5% of questions may have their passage on a different rank. `npm run eval:check` prints the difference it saw.
+The check still has a small stated tolerance for the dense method, and for Hybrid, which is built on it, as headroom for processors not yet tried (`DENSE_TOLERANCE` in `src/core/reproduce.ts`): no metric may differ by more than 0.001, and at most 0.5% of questions may have their passage on a different rank. `npm run eval:check` prints the difference it saw.
 
 What this means for the browser search ([#2](https://github.com/kamalesansam/retrieval-bench/issues/2)): a 90 MB download is heavy for a web page, and the 23 MB build does not rank the same. That trade-off gets measured there, not assumed.
 
@@ -85,10 +129,10 @@ The demo follows [`DESIGN.md`](DESIGN.md): two neutrals and one accent, two type
 
 ```bash
 npm ci
-npm test            # unit tests for the tokeniser, BM25, the vector search, the metrics and the corpus builder
+npm test            # unit tests for the tokeniser, BM25, the vector search, the fusion, the split, the metrics and the corpus builder
 npm run data        # download SQuAD dev, check SHA-256, write public/data
 npm run embed       # download the pinned model (90 MB) and embed every passage and question into data/vectors
-npm run eval        # score all questions with both methods, write results/results.json
+npm run eval        # tune on one half, score all questions with every method, write results/results.json
 npm run eval:check  # what CI runs: fail if results.json does not reproduce
 npm run dev         # the demo at http://localhost:5173/retrieval-bench/
 ```
@@ -105,7 +149,6 @@ Needs Node 26, the current LTS (`nvm use` reads `.nvmrc`). Node runs the TypeScr
 ## What is next
 
 1. [#2](https://github.com/kamalesansam/retrieval-bench/issues/2) Dense search in the browser: the model loads only on request, with its size shown on the control. The scores are in (above); the live search is next.
-2. [#5](https://github.com/kamalesansam/retrieval-bench/issues/5) Hybrid retrieval with reciprocal rank fusion, tuned on a held-out split.
-3. [#3](https://github.com/kamalesansam/retrieval-bench/issues/3) Cross-encoder reranking of the top 20 with per-query latency.
-4. [#4](https://github.com/kamalesansam/retrieval-bench/issues/4) Failure analysis of the questions every method misses.
-5. [#6](https://github.com/kamalesansam/retrieval-bench/issues/6) Embedding precision study: float32, int8 and binary vectors.
+2. [#3](https://github.com/kamalesansam/retrieval-bench/issues/3) Cross-encoder reranking of the top 20 with per-query latency.
+3. [#4](https://github.com/kamalesansam/retrieval-bench/issues/4) Failure analysis of the questions every method misses.
+4. [#6](https://github.com/kamalesansam/retrieval-bench/issues/6) Embedding precision study: float32, int8 and binary vectors.

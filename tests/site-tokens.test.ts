@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { Results } from "../src/results.ts";
 import { fillTokens, percent, siteTokens } from "../src/site-tokens.ts";
 
-function results(recall5: number, denseCurve = [0.5, 0.6]): Results {
+const part = (top10: number) => ({ queries: 3, recall: { "10": top10 }, mrr10: 0, ndcg10: 0, curve: [] });
+
+function results(recall5: number, denseCurve = [0.5, 0.6], hybridRecall: Record<string, number> = { "1": 0.75, "10": 0.9743 }): Results {
   return {
     dataset: { name: "t", url: "u", sha256: "s", licence: "l", passages: 2067, questions: 10570, articles: 48, vocabulary: 1, avgPassageTokens: 1 },
     methods: [
@@ -11,6 +13,7 @@ function results(recall5: number, denseCurve = [0.5, 0.6]): Results {
         label: "BM25",
         params: {},
         metrics: { queries: 6, recall: { "1": 0.7546, "5": recall5, "10": 0.9377, "20": 0.9587 }, mrr10: 0, ndcg10: 0, curve: [0.7, 0.8] },
+        heldOut: part(0.9348),
         ranks: "1114b0",
       },
       {
@@ -19,10 +22,22 @@ function results(recall5: number, denseCurve = [0.5, 0.6]): Results {
         params: {},
         model: { id: "org/model", revision: "abc", dtype: "fp32", dims: 384 },
         metrics: { queries: 6, recall: {}, mrr10: 0, ndcg10: 0, curve: denseCurve },
+        heldOut: part(0.9158),
         // Against "1114b0": the last two are questions only Dense has in its top ten, the second is one only BM25 has.
         ranks: "1c1123",
       },
+      {
+        id: "hybrid",
+        label: "Hybrid",
+        params: { k: 2 },
+        metrics: { queries: 6, recall: hybridRecall, mrr10: 0, ndcg10: 0, curve: [0.7, 0.9] },
+        heldOut: part(0.9721),
+        ranks: "111120",
+      },
     ],
+    split: { seed: 1, tuneArticles: 24, reportArticles: 24, tuneQuestions: 4760, reportQuestions: 5810 },
+    tuning: { objective: "ndcg10", bm25: [], rrf: { depth: 100, grid: [] } },
+    ablations: [],
     featured: {
       index: 0,
       id: "a",
@@ -65,6 +80,12 @@ describe("siteTokens", () => {
       denseTolerance: "0.001",
       bm25Only: "1",
       denseOnly: "2",
+      hybridR10: "97.4%",
+      tuneQuestions: "4,760",
+      reportQuestions: "5,810",
+      heldOutBm25: "93.5%",
+      heldOutDense: "91.6%",
+      heldOutHybrid: "97.2%",
     });
   });
 
@@ -78,10 +99,22 @@ describe("siteTokens and the second method", () => {
     expect(() => siteTokens(results(0.9102, [0.5, 0.8]))).toThrow(/every depth/);
   });
 
-  it("needs both methods in the results file", () => {
-    const only = results(0.9102);
-    only.methods.pop();
-    expect(() => siteTokens(only)).toThrow(/dense method/);
+  it("needs every method in the results file", () => {
+    const two = results(0.9102);
+    two.methods.pop();
+    expect(() => siteTokens(two)).toThrow(/hybrid method/);
+    two.methods.pop();
+    expect(() => siteTokens(two)).toThrow(/dense method/);
+  });
+});
+
+describe("siteTokens and the merged ranking", () => {
+  it("fails the build when Hybrid stops leading BM25 in the top ten", () => {
+    expect(() => siteTokens(results(0.9102, [0.5, 0.6], { "1": 0.75, "10": 0.93 }))).toThrow(/top ten than BM25/);
+  });
+
+  it("fails the build when Hybrid puts the right paragraph first as often as BM25", () => {
+    expect(() => siteTokens(results(0.9102, [0.5, 0.6], { "1": 0.76, "10": 0.9743 }))).toThrow(/first more often/);
   });
 });
 

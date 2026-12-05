@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import type { Summary } from "../src/core/metrics.ts";
 import { compareTopTen } from "../src/core/outcomes.ts";
 import { methodSettings, type Method, type Results } from "../src/results.ts";
 
@@ -7,11 +8,15 @@ const results = JSON.parse(readFileSync("results/results.json", "utf8")) as Resu
 const readme = readFileSync("README.md", "utf8");
 const int = new Intl.NumberFormat("en");
 
+const six = (s: Summary): string =>
+  [s.recall["1"], s.recall["5"], s.recall["10"], s.recall["20"], s.mrr10, s.ndcg10].map((value) => (value ?? 0).toFixed(3)).join(" | ");
+
 const method = (extra: Partial<Method>): Method => ({
   id: "m",
   label: "Method",
   params: {},
   metrics: { queries: 0, recall: {}, mrr10: 0, ndcg10: 0, curve: [] },
+  heldOut: { queries: 0, recall: {}, mrr10: 0, ndcg10: 0, curve: [] },
   ranks: "",
   ...extra,
 });
@@ -35,10 +40,28 @@ describe("methodSettings", () => {
 describe("the README", () => {
   it("has one table row per method with the figures from results.json", () => {
     for (const m of results.methods) {
-      const cells = [m.metrics.recall["1"], m.metrics.recall["5"], m.metrics.recall["10"], m.metrics.recall["20"], m.metrics.mrr10, m.metrics.ndcg10];
-      const rowText = `| ${m.label} (${methodSettings(m).join(", ")}) | ${cells.map((value) => (value ?? 0).toFixed(3)).join(" | ")} |`;
-      expect(readme).toContain(rowText);
+      expect(readme).toContain(`| ${m.label} (${methodSettings(m).join(", ")}) | ${six(m.metrics)} |`);
     }
+  });
+
+  it("has the same methods on the report part alone", () => {
+    for (const m of results.methods) expect(readme).toContain(`| ${m.label} | ${six(m.heldOut)} |`);
+  });
+
+  it("has each ablation on both parts", () => {
+    for (const a of results.ablations) {
+      expect(readme).toContain(`| ${a.label} | ${a.tune.ndcg10.toFixed(4)} | ${a.report.ndcg10.toFixed(4)} | ${(a.report.recall["10"] ?? 0).toFixed(4)} |`);
+    }
+    const bm25 = results.methods[0];
+    if (!bm25) throw new Error("results.json needs BM25");
+    const chosen = results.tuning.bm25.find((c) => c.k1 === bm25.params["k1"] && c.b === bm25.params["b"]);
+    expect(readme).toContain(`| ${chosen?.ndcg10.toFixed(4)} | ${bm25.heldOut.ndcg10.toFixed(4)} | ${(bm25.heldOut.recall["10"] ?? 0).toFixed(4)} |`);
+  });
+
+  it("lists the fusion grid as measured and the size of each part", () => {
+    for (const { k, ndcg10 } of results.tuning.rrf.grid) expect(readme).toContain(`| ${k} | ${ndcg10.toFixed(4)} |`);
+    expect(readme).toContain(`${int.format(results.split.tuneQuestions)} questions`);
+    expect(readme).toContain(`${int.format(results.split.reportQuestions)} questions`);
   });
 
   it("quotes the top-ten overlap of BM25 and Dense as measured", () => {
