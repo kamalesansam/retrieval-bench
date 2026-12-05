@@ -14,6 +14,17 @@ describe("tokenize", () => {
     expect(tokenize("Super Bowl 50 在 2016")).toEqual(["super", "bowl", "50", "在", "2016"]);
   });
 
+  it("drops a possessive 's with a straight or a curly apostrophe", () => {
+    expect(tokenize("the body's tissues")).toEqual(["body", "tissues"]);
+    expect(tokenize("the body\u2019s tissues")).toEqual(["body", "tissues"]);
+    expect(tokenize("What was Tesla's first job?")).toEqual(["what", "tesla", "first", "job"]);
+  });
+
+  it("keeps an s that is not a possessive", () => {
+    expect(tokenize("the 1990s, the s-bend and 'summer'")).toEqual(["1990s", "s", "bend", "summer"]);
+    expect(tokenize("it's")).toEqual([]);
+  });
+
   it("returns nothing for stopwords and punctuation only", () => {
     expect(tokenize("the, and; of!")).toEqual([]);
   });
