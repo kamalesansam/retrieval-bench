@@ -448,6 +448,7 @@ tbody th {
 }
 
 #scores :is(th, td):not(:first-child) {
+  padding-left: var(--s2);
   text-align: right;
 }
 

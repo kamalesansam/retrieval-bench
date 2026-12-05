@@ -30,7 +30,7 @@ A RAG answer can only be as good as the passages handed to the model. Retrieval 
 
 Source: [`results/results.json`](results/results.json), written by `npm run eval` on 2026-12-05 over all 10,570 dev questions. The file also holds the rank of every question's passage for each method, which the demo draws. CI rebuilds the corpus from the checksummed download, embeds everything again, repeats the tuning and fails if the file does not reproduce (see "Reproducing the dense numbers"). Unit tests fail if a table in this README stops matching the file.
 
-**Merging the two rankings puts the right passage in the top ten for 97.4% of questions, against 94.1% for BM25 alone.** Hybrid has it there for 394 questions that BM25 misses and loses 37 that BM25 had. The gain is in recall from rank 2 down. At rank 1 BM25 alone is still slightly ahead (0.761 against 0.756): fusion pulls a passage that both lists like above one that only BM25 ranks first, and on SQuAD BM25's first pick is usually right.
+**Merging the two rankings puts the right passage in the top ten for 97.4% of questions, against 94.0% for BM25 alone.** Hybrid has it there for 394 questions that BM25 misses and loses 37 that BM25 had. The gain is in recall from rank 2 down. At rank 1 BM25 alone is still slightly ahead (0.761 against 0.756): fusion pulls a passage that both lists like above one that only BM25 ranks first, and on SQuAD BM25's first pick is usually right.
 
 **BM25 beats the embedding model at every cut-off from 1 to 20.** That fits how SQuAD was made: annotators wrote each question while looking at its paragraph, so questions reuse the paragraph's words, and matching words is what BM25 does. The DPR paper gives the same reason for BM25's lead on SQuAD.
 
