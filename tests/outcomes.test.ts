@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareTopTen, countOutcomes, decodeRank, encodeRanks, outcome } from "../src/core/outcomes.ts";
+import { compareTopTen, countMoved, countOutcomes, decodeRank, encodeRanks, outcome } from "../src/core/outcomes.ts";
 
 describe("rank encoding", () => {
   it("packs ranks 1 to 20 as one character each and everything else as 0", () => {
@@ -36,5 +36,19 @@ describe("compareTopTen", () => {
 
   it("refuses runs over different question sets", () => {
     expect(() => compareTopTen("11", "1")).toThrow(/same questions/);
+  });
+});
+
+describe("countMoved", () => {
+  it("is zero for the same ranks", () => {
+    expect(countMoved("1a0k", "1a0k")).toBe(0);
+  });
+
+  it("counts every question whose rank differs, in or out of the top 20", () => {
+    expect(countMoved("1a0k", "2a10")).toBe(3);
+  });
+
+  it("refuses runs over different questions", () => {
+    expect(() => countMoved("11", "1")).toThrow("same questions");
   });
 });

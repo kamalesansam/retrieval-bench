@@ -21,6 +21,12 @@ export function methodSettings(method: Method): string[] {
   return settings;
 }
 
+export interface MixedRun {
+  metrics: Summary;
+  heldOut: Summary;
+  moved: number;
+}
+
 /** Shape of results/results.json, written by scripts/eval.ts and read by the demo and the build. */
 export interface Results {
   dataset: {
@@ -42,6 +48,17 @@ export interface Results {
     objective: string;
     bm25: Array<{ k1: number; b: number; ndcg10: number }>;
     rrf: { depth: number; grid: Array<{ k: number; ndcg10: number }> };
+  };
+  /**
+   * What a browser would score: questions embedded with the small build of the model, compared
+   * with passage vectors from the full-precision one. `moved` counts the questions whose right
+   * passage lands on another rank than in the full-precision run of the same method.
+   */
+  mixed: {
+    questions: { dtype: string; bytes: number };
+    passages: { dtype: string; bytes: number };
+    dense: MixedRun;
+    hybrid: MixedRun;
   };
   /** BM25 with one decision undone, scored on both parts, to show what each decision was worth. */
   ablations: Array<{ id: string; label: string; tune: Summary; report: Summary }>;

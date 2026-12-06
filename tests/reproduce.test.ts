@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Summary } from "../src/core/metrics.ts";
-import { drift, EXACT, within } from "../src/core/reproduce.ts";
+import { countedDrift, drift, EXACT, MIXED_TOLERANCE, within } from "../src/core/reproduce.ts";
 
 const summary = (r1: number, curve: number[] = [r1, 0.9]): Summary => ({
   queries: 4,
@@ -47,5 +47,26 @@ describe("within", () => {
     expect(within({ metric: 0.0001 + 0.0019, ranks: 0.01 }, tolerance)).toBe(true);
     expect(within({ metric: 0.0021, ranks: 0 }, tolerance)).toBe(false);
     expect(within({ metric: 0, ranks: 0.011 }, tolerance)).toBe(false);
+  });
+});
+
+describe("countedDrift", () => {
+  const run = (r1: number, heldR1: number, moved: number) => ({ metrics: summary(r1), heldOut: summary(heldR1), moved });
+
+  it("is zero for the same run", () => {
+    expect(countedDrift(run(0.75, 0.7, 2), run(0.75, 0.7, 2))).toEqual({ metric: 0, ranks: 0 });
+  });
+
+  it("takes the larger metric difference of the two parts", () => {
+    expect(countedDrift(run(0.75, 0.7, 2), run(0.751, 0.704, 2)).metric).toBeCloseTo(0.004);
+  });
+
+  it("turns the difference between the two counts into a share of the questions", () => {
+    expect(countedDrift(run(0.75, 0.7, 3), run(0.75, 0.7, 1)).ranks).toBe(0.5);
+  });
+
+  it("is held to a looser limit than a full-precision run, and still to a limit", () => {
+    expect(within({ metric: MIXED_TOLERANCE.metric, ranks: MIXED_TOLERANCE.ranks }, MIXED_TOLERANCE)).toBe(true);
+    expect(within({ metric: MIXED_TOLERANCE.metric + 0.001, ranks: 0 }, MIXED_TOLERANCE)).toBe(false);
   });
 });

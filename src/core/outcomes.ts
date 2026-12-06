@@ -53,3 +53,11 @@ export function compareTopTen(a: string, b: string): TopTenOverlap {
   }
   return counts;
 }
+
+/** How many questions have their right passage on a different rank in the two runs. */
+export function countMoved(a: string, b: string): number {
+  if (a.length !== b.length) throw new Error("the two runs do not cover the same questions");
+  let moved = 0;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) moved++;
+  return moved;
+}

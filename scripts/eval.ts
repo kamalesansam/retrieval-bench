@@ -4,21 +4,23 @@
  * and every method is also scored on the report part alone, which played no part in picking.
  * With --check, recomputes everything and fails if it does not reproduce the committed file:
  * BM25 exactly, the methods that use the embedding model within the tolerance set below.
+ * It also scores the questions as a browser would embed them, with the 8-bit build of the model,
+ * against the same full-precision passage vectors.
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { ANSERINI_PARAMS, Bm25Index, DEFAULT_PARAMS, type Bm25Params } from "../src/core/bm25.ts";
 import type { Corpus, Question } from "../src/core/corpus.ts";
 import { explain } from "../src/core/explain.ts";
 import { DenseIndex, row } from "../src/core/dense.ts";
 import { reciprocalRankFusion, RRF_DEPTH, RRF_K } from "../src/core/fusion.ts";
 import { CURVE_MAX_K, round, summarize, type Summary } from "../src/core/metrics.ts";
-import { countOutcomes, encodeRanks, MAX_RANK } from "../src/core/outcomes.ts";
-import { DENSE_TOLERANCE, drift, EXACT, within, type Tolerance } from "../src/core/reproduce.ts";
+import { countMoved, countOutcomes, encodeRanks, MAX_RANK } from "../src/core/outcomes.ts";
+import { countedDrift, DENSE_TOLERANCE, drift, EXACT, MIXED_TOLERANCE, within, type Tolerance } from "../src/core/reproduce.ts";
 import { splitQuestions, SPLIT_SEED, tuningArticles } from "../src/core/split.ts";
 import { tokenize } from "../src/core/tokenize.ts";
 import { BM25_GRID, pickBest, RRF_GRID } from "../src/core/tuning.ts";
-import type { Method, Results } from "../src/results.ts";
-import { CORPUS_PATH, EMBEDDER, QUESTIONS_PATH, RESULTS_PATH, SQUAD } from "./source.ts";
+import type { Method, MixedRun, Results } from "../src/results.ts";
+import { BROWSER_DTYPE, CORPUS_PATH, EMBEDDER, MODEL_CACHE, MODEL_FILES, QUESTIONS_PATH, RESULTS_PATH, SQUAD } from "./source.ts";
 import { describeInputs, readVectors } from "./vectors.ts";
 
 /** "Who was the first person in space?" The demo runs it on load, so it has to be a clean hit. */
@@ -95,21 +97,48 @@ const vectors = await readVectors(
   ),
 );
 const denseIndex = new DenseIndex(vectors.passages, EMBEDDER.dims);
-const denseLists: Run[] = questions.map((_, i) => ({
-  ranked: denseIndex.search(row(vectors.questions, EMBEDDER.dims, i), RRF_DEPTH).map((h) => h.doc),
-  relevant: relevantSets[i]!,
-}));
+const denseRuns = (questionVectors: Float32Array): Run[] =>
+  questions.map((_, i) => ({
+    ranked: denseIndex.search(row(questionVectors, EMBEDDER.dims, i), RRF_DEPTH).map((h) => h.doc),
+    relevant: relevantSets[i]!,
+  }));
+const denseLists = denseRuns(vectors.questions);
 const dense = score(top(denseLists));
 
 // Hybrid: the two rankings merged by rank. Its one constant is picked on the tuning part.
-const fuse = (i: number, k: number): Run => ({
-  ranked: reciprocalRankFusion([bm25Lists[i]!.ranked, denseLists[i]!.ranked], k, CURVE_MAX_K).map((h) => h.doc),
+const fuse = (i: number, k: number, denseSide: readonly Run[] = denseLists): Run => ({
+  ranked: reciprocalRankFusion([bm25Lists[i]!.ranked, denseSide[i]!.ranked], k, CURVE_MAX_K).map((h) => h.doc),
   relevant: relevantSets[i]!,
 });
 const rrfGrid = RRF_GRID.map((k) => ({ setting: k, score: summarize(split.tune.map((i) => fuse(i, k))).ndcg10 }));
 const bestK = pickBest(rrfGrid).setting;
 if (bestK !== RRF_K) throw new Error(`the tuning part now picks a fusion constant of ${bestK}. Set RRF_K in src/core/fusion.ts to that.`);
 const hybrid = score(everyQuestion.map((i) => fuse(i, RRF_K)));
+
+// What a browser would score. Only the question vectors change: they come from the 8-bit build.
+// The passage vectors, BM25 and the fusion constant stay as above, so nothing is tuned here.
+const browserLists = denseRuns(vectors.browserQuestions);
+const mixedRun = (runs: readonly Run[], full: { ranks: string }): MixedRun => {
+  const { metrics, heldOut, ranks } = score(runs);
+  return { metrics, heldOut, moved: countMoved(ranks, full.ranks) };
+};
+const modelBytes = async (file: string): Promise<number> => {
+  const path = `${MODEL_CACHE}/${EMBEDDER.model}/${EMBEDDER.revision}/${file}`;
+  try {
+    return (await stat(path)).size;
+  } catch {
+    throw new Error(`${path} is missing. Run \`npm run embed -- --force\` to download the model.`);
+  }
+};
+const mixed: Results["mixed"] = {
+  questions: { dtype: BROWSER_DTYPE, bytes: await modelBytes(MODEL_FILES[BROWSER_DTYPE]) },
+  passages: { dtype: EMBEDDER.dtype, bytes: await modelBytes(MODEL_FILES[EMBEDDER.dtype]) },
+  dense: mixedRun(top(browserLists), dense),
+  hybrid: mixedRun(
+    everyQuestion.map((i) => fuse(i, RRF_K, browserLists)),
+    hybrid,
+  ),
+};
 
 // Two decisions undone, one at a time, to show what each was worth on both parts.
 const both = (runs: (which: readonly number[]) => Run[]) => ({ tune: summarize(runs(split.tune)), report: summarize(runs(split.report)) });
@@ -179,6 +208,7 @@ const fresh: Results = {
     bm25: bm25Grid.map(({ setting, score }) => ({ ...setting, ndcg10: score })),
     rrf: { depth: RRF_DEPTH, grid: rrfGrid.map(({ setting, score }) => ({ k: setting, ndcg10: score })) },
   },
+  mixed,
   ablations,
   featured: {
     index: featuredIndex,
@@ -213,9 +243,10 @@ if (check) {
       t: r.tuning.bm25,
       a: r.ablations,
       f: r.featured,
+      x: [r.mixed.questions, r.mixed.passages],
       m: r.methods.map(({ id, label, params, model }) => ({ id, label, params, model })),
     });
-  if (frame(committed) !== frame(fresh)) fail("the dataset, the split, a setting, the BM25 grid, an ablation or the featured question changed");
+  if (frame(committed) !== frame(fresh)) fail("the dataset, the split, a setting, the BM25 grid, an ablation, a model file or the featured question changed");
   const sameGrid =
     committed.tuning.rrf.depth === fresh.tuning.rrf.depth &&
     committed.tuning.rrf.grid.length === fresh.tuning.rrf.grid.length &&
@@ -237,10 +268,30 @@ if (check) {
       fail(`${method.label} moved by more than the allowed ${tolerance.metric} per metric or ${tolerance.ranks * 100}% of ranks\nfresh ${line(method)}`);
     }
   }
+  for (const [label, before, after] of [
+    ["Dense", committed.mixed.dense, fresh.mixed.dense],
+    ["Hybrid", committed.mixed.hybrid, fresh.mixed.hybrid],
+  ] as const) {
+    const d = countedDrift(before, after);
+    console.log(
+      `${label} with ${BROWSER_DTYPE} questions: largest metric difference ${d.metric.toFixed(4)}, ${after.moved} ranks moved from full precision here, ${before.moved} in the committed run`,
+    );
+    if (!within(d, MIXED_TOLERANCE)) {
+      fail(
+        `${label} with ${BROWSER_DTYPE} questions moved by more than the allowed ${MIXED_TOLERANCE.metric} per metric or ${MIXED_TOLERANCE.ranks * 100}% of questions\nfresh ${figures(after.metrics)}`,
+      );
+    }
+  }
   console.log(`${RESULTS_PATH} reproduced (${questions.length} questions, ${fresh.methods.length} methods, ${seconds.toFixed(1)} s)`);
 } else {
   await writeFile(RESULTS_PATH, JSON.stringify(fresh, null, 2) + "\n");
   console.log(`${questions.length} questions in ${seconds.toFixed(1)} s, ${split.tune.length} for tuning and ${split.report.length} for the report`);
   for (const method of fresh.methods) console.log(line(method));
+  for (const [label, run] of [
+    ["Dense", mixed.dense],
+    ["Hybrid", mixed.hybrid],
+  ] as const) {
+    console.log(`${label} with ${BROWSER_DTYPE} questions: ${figures(run.metrics)}\n  report part: ${figures(run.heldOut)}\n  ${run.moved} ranks moved from full precision`);
+  }
   for (const a of ablations) console.log(`${a.label}\n  tuning part: ${figures(a.tune)}\n  report part: ${figures(a.report)}`);
 }
