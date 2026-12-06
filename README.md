@@ -28,7 +28,7 @@ A RAG answer can only be as good as the passages handed to the model. Retrieval 
 | Dense (all-MiniLM-L6-v2) | 0.625 | 0.865 | 0.920 | 0.953 | 0.728 | 0.775 |
 | Hybrid (k 2) | 0.756 | 0.952 | 0.974 | 0.987 | 0.843 | 0.875 |
 
-Source: [`results/results.json`](results/results.json), written by `npm run eval` on 2026-12-05 over all 10,570 dev questions. The file also holds the rank of every question's passage for each method, which the demo draws. CI rebuilds the corpus from the checksummed download, embeds everything again, repeats the tuning and fails if the file does not reproduce (see "Reproducing the dense numbers"). Unit tests fail if a table in this README stops matching the file.
+Source: [`results/results.json`](results/results.json), written by `npm run eval` on 2026-12-06 over all 10,570 dev questions. The file also holds the rank of every question's passage for each method, which the demo draws. CI rebuilds the corpus from the checksummed download, embeds everything again, repeats the tuning and fails if the file does not reproduce (see "Reproducing the dense numbers"). Unit tests fail if a table in this README stops matching the file.
 
 **Merging the two rankings puts the right passage in the top ten for 97.4% of questions, against 94.0% for BM25 alone.** Hybrid has it there for 394 questions that BM25 misses and loses 37 that BM25 had. The gain is in recall from rank 2 down. At rank 1 BM25 alone is still slightly ahead (0.761 against 0.756): fusion pulls a passage that both lists like above one that only BM25 ranks first, and on SQuAD BM25's first pick is usually right.
 
@@ -119,7 +119,26 @@ With the 8-bit build the summary metrics looked stable, but more than one questi
 
 The check still has a small stated tolerance for the dense method, and for Hybrid, which is built on it, as headroom for processors not yet tried (`DENSE_TOLERANCE` in `src/core/reproduce.ts`): no metric may differ by more than 0.001, and at most 0.5% of questions may have their passage on a different rank. `npm run eval:check` prints the difference it saw.
 
-What this means for the browser search ([#2](https://github.com/kamalesansam/retrieval-bench/issues/2)): a 90 MB download is heavy for a web page, and the 23 MB build does not rank the same. That trade-off gets measured there, not assumed.
+What this means for the browser search: a 90 MB download is heavy for a web page, and the 23 MB build does not rank the same. The next section measures that trade-off.
+
+## What a browser can load
+
+The live search will embed the visitor's question in the page ([#2](https://github.com/kamalesansam/retrieval-bench/issues/2)). The passage vectors do not need the visitor's machine: they are built once, at full precision. So only the question has to come from a model small enough to download, and the eval measures exactly that case. All 10,570 questions are embedded a second time with the 8-bit build (23 MB against 90 MB) and compared with the same full-precision passage vectors. BM25 and the fusion constant are untouched, and nothing is tuned.
+
+| Method | Question vectors | Recall@1 | Recall@5 | Recall@10 | Recall@20 | MRR@10 | nDCG@10 | Ranks that moved |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Dense | Full precision | 0.625 | 0.865 | 0.920 | 0.953 | 0.728 | 0.775 | |
+| Dense | 8-bit | 0.626 | 0.864 | 0.919 | 0.953 | 0.728 | 0.775 | 1,365 of 10,570 |
+| Dense, report part | 8-bit | 0.611 | 0.855 | 0.915 | 0.951 | 0.716 | 0.765 | |
+| Hybrid | Full precision | 0.756 | 0.952 | 0.974 | 0.987 | 0.843 | 0.875 | |
+| Hybrid | 8-bit | 0.756 | 0.952 | 0.974 | 0.986 | 0.842 | 0.875 | 581 of 10,570 |
+| Hybrid, report part | 8-bit | 0.737 | 0.947 | 0.971 | 0.986 | 0.829 | 0.864 | |
+
+**The totals hold.** No metric of either method moves by more than 0.0012 on all questions. Hybrid keeps recall@10 of 0.974.
+
+**Single questions do not.** With 8-bit questions the right passage lands on another rank for 1,365 questions in the Dense ranking (12.9%) and for 581 questions in the Hybrid ranking (5.5%). The moves cancel out in the averages. Hybrid moves less than half as often because BM25, which is exact, holds half of every fused score.
+
+**The decision.** The page will load the 23 MB build, on request, and say so on the control. The scores in the tables above stay the full-precision ones, and the page will say that its live rankings can put a passage on another rank than the eval did: for about one question in eight with Dense, and one in eighteen with Hybrid.
 
 ## Design
 
