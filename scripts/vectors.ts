@@ -2,13 +2,15 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { EMBEDDER, PASSAGE_VECTORS_PATH, QUESTION_VECTORS_PATH, VECTORS_META_PATH } from "./source.ts";
+import { BROWSER_DTYPE, BROWSER_QUESTION_VECTORS_PATH, EMBEDDER, PASSAGE_VECTORS_PATH, QUESTION_VECTORS_PATH, VECTORS_META_PATH } from "./source.ts";
 
 /** Says which model and which texts the vector files were made from, so stale files are never scored. */
 export interface VectorsMeta {
   model: string;
   revision: string;
   dtype: string;
+  /** The build the second set of question vectors was made with. */
+  browserDtype: string;
   dims: number;
   passages: number;
   questions: number;
@@ -25,6 +27,7 @@ export function describeInputs(passages: readonly string[], questions: readonly 
     model: EMBEDDER.model,
     revision: EMBEDDER.revision,
     dtype: EMBEDDER.dtype,
+    browserDtype: BROWSER_DTYPE,
     dims: EMBEDDER.dims,
     passages: passages.length,
     questions: questions.length,
@@ -51,20 +54,30 @@ export async function readMeta(): Promise<VectorsMeta | null> {
 
 export const sameMeta = (a: VectorsMeta | null, b: VectorsMeta): boolean => a !== null && JSON.stringify(a) === JSON.stringify(b);
 
-/** Loads both vector files, or throws when they were made from another model or other texts. */
-export async function readVectors(expected: VectorsMeta): Promise<{ passages: Float32Array; questions: Float32Array }> {
+export interface Vectors {
+  passages: Float32Array;
+  questions: Float32Array;
+  /** The same questions embedded with the 8-bit build. */
+  browserQuestions: Float32Array;
+}
+
+/** Loads the vector files, or throws when they were made from another model or other texts. */
+export async function readVectors(expected: VectorsMeta): Promise<Vectors> {
   if (!sameMeta(await readMeta(), expected)) {
     throw new Error(`${VECTORS_META_PATH} is missing or was made from other texts or another model. Run \`npm run embed\` first.`);
   }
   return {
     passages: await readFloats(PASSAGE_VECTORS_PATH, expected.passages),
     questions: await readFloats(QUESTION_VECTORS_PATH, expected.questions),
+    browserQuestions: await readFloats(BROWSER_QUESTION_VECTORS_PATH, expected.questions),
   };
 }
 
-export async function writeVectors(meta: VectorsMeta, passages: Float32Array, questions: Float32Array): Promise<void> {
+export async function writeVectors(meta: VectorsMeta, vectors: Vectors): Promise<void> {
+  const bytes = (floats: Float32Array) => new Uint8Array(floats.buffer, floats.byteOffset, floats.byteLength);
   await mkdir(dirname(VECTORS_META_PATH), { recursive: true });
-  await writeFile(PASSAGE_VECTORS_PATH, new Uint8Array(passages.buffer, passages.byteOffset, passages.byteLength));
-  await writeFile(QUESTION_VECTORS_PATH, new Uint8Array(questions.buffer, questions.byteOffset, questions.byteLength));
+  await writeFile(PASSAGE_VECTORS_PATH, bytes(vectors.passages));
+  await writeFile(QUESTION_VECTORS_PATH, bytes(vectors.questions));
+  await writeFile(BROWSER_QUESTION_VECTORS_PATH, bytes(vectors.browserQuestions));
   await writeFile(VECTORS_META_PATH, JSON.stringify(meta, null, 2) + "\n");
 }
