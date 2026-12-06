@@ -27,11 +27,12 @@ export const DENSE_TOLERANCE: Tolerance = { metric: 0.001, ranks: 0.005 };
 
 /**
  * What a fresh run with 8-bit question vectors may differ by. The 8-bit build does not give
- * the same vectors on every processor, which is why it is measured and not trusted. The
- * limits are set from what an Apple-silicon laptop and the x86 CI runner disagreed by (see
- * the README, "What a browser can load").
+ * the same vectors on every processor, which is why it is measured and not trusted. An
+ * Apple-silicon laptop and the x86 CI runner disagreed by 0.0014 in the worst metric and by
+ * 17 in the count of moved ranks, 0.16% of the questions. The limits are about twice that
+ * (see the README, "What a browser can load").
  */
-export const MIXED_TOLERANCE: Tolerance = { metric: 0.005, ranks: 0.02 };
+export const MIXED_TOLERANCE: Tolerance = { metric: 0.003, ranks: 0.005 };
 
 export interface Drift {
   /** Largest absolute difference over every figure in the two summaries. */

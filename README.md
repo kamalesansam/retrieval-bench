@@ -138,6 +138,8 @@ The live search will embed the visitor's question in the page ([#2](https://gith
 
 **Single questions do not.** With 8-bit questions the right passage lands on another rank for 1,365 questions in the Dense ranking (12.9%) and for 581 questions in the Hybrid ranking (5.5%). The moves cancel out in the averages. Hybrid moves less than half as often because BM25, which is exact, holds half of every fused score.
 
+**Two machines agree on this, closely.** The 8-bit build is the one that ranked differently from one processor to the next, so CI repeats this measurement on its x86 runner. [Its first run](https://github.com/kamalesansam/retrieval-bench/actions/runs/47638526138/job/146047271589) differed from the laptop by at most 0.0014 in any metric, and counted 1,368 moved ranks for Dense and 598 for Hybrid. The check allows 0.003 per metric and a difference of 0.5% of the questions between the two counts (`MIXED_TOLERANCE` in `src/core/reproduce.ts`). It compares counts, not rank by rank, because the file keeps no rank per question for this part.
+
 **The decision.** The page will load the 23 MB build, on request, and say so on the control. The scores in the tables above stay the full-precision ones, and the page will say that its live rankings can put a passage on another rank than the eval did: for about one question in eight with Dense, and one in eighteen with Hybrid.
 
 ## Design
