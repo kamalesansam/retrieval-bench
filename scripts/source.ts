@@ -25,7 +25,18 @@ export const EMBEDDER = {
   licence: "Apache-2.0",
 } as const;
 
+/**
+ * The build a browser can load: the same model at the same revision with 8-bit weights.
+ * Only questions are embedded with it, to measure what the page would lose (see the README,
+ * "What a browser can load").
+ */
+export const BROWSER_DTYPE = "q8";
+
+/** The weight file of each build inside the model repository. */
+export const MODEL_FILES = { fp32: "onnx/model.onnx", q8: "onnx/model_quantized.onnx" } as const;
+
 export const MODEL_CACHE = "data/models";
 export const PASSAGE_VECTORS_PATH = "data/vectors/passages.f32";
 export const QUESTION_VECTORS_PATH = "data/vectors/questions.f32";
+export const BROWSER_QUESTION_VECTORS_PATH = "data/vectors/questions.q8.f32";
 export const VECTORS_META_PATH = "data/vectors/meta.json";

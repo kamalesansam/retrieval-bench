@@ -25,6 +25,15 @@ export const EXACT: Tolerance = { metric: 0, ranks: 0 };
  */
 export const DENSE_TOLERANCE: Tolerance = { metric: 0.001, ranks: 0.005 };
 
+/**
+ * What a fresh run with 8-bit question vectors may differ by. The 8-bit build does not give
+ * the same vectors on every processor, which is why it is measured and not trusted. An
+ * Apple-silicon laptop and the x86 CI runner disagreed by 0.0014 in the worst metric and by
+ * 17 in the count of moved ranks, 0.16% of the questions. The limits are about twice that
+ * (see the README, "What a browser can load").
+ */
+export const MIXED_TOLERANCE: Tolerance = { metric: 0.003, ranks: 0.005 };
+
 export interface Drift {
   /** Largest absolute difference over every figure in the two summaries. */
   metric: number;
@@ -58,4 +67,23 @@ export function drift(a: { metrics: Summary; ranks: string }, b: { metrics: Summ
 /** The rounding slack keeps a difference that sits exactly on the limit from failing on its last binary digit. */
 export function within(d: Drift, tolerance: Tolerance): boolean {
   return d.metric <= tolerance.metric + 1e-9 && d.ranks <= tolerance.ranks + 1e-9;
+}
+
+/** A run kept as its summaries and a count of moved ranks, with no rank per question. */
+export interface CountedRun {
+  metrics: Summary;
+  heldOut: Summary;
+  moved: number;
+}
+
+/**
+ * Compares two runs that store a count of moved ranks where a full run stores every rank.
+ * The rank share is the difference between the two counts over the number of questions: a
+ * weaker test than rank by rank, which is all a count allows.
+ */
+export function countedDrift(a: CountedRun, b: CountedRun): Drift {
+  const all = drift({ metrics: a.metrics, ranks: "" }, { metrics: b.metrics, ranks: "" });
+  const held = drift({ metrics: a.heldOut, ranks: "" }, { metrics: b.heldOut, ranks: "" });
+  const questions = a.metrics.queries;
+  return { metric: Math.max(all.metric, held.metric), ranks: questions === 0 ? 0 : Math.abs(a.moved - b.moved) / questions };
 }

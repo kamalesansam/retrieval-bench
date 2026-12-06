@@ -73,6 +73,29 @@ describe("the README", () => {
     expect(readme).toContain(`${int.format(overlap.neither)} questions`);
   });
 
+  it("has the scores with 8-bit question vectors, the ranks that moved and both model sizes", () => {
+    const { mixed, dataset } = results;
+    const megabytes = (bytes: number): string => `${Math.round(bytes / 1e6)} MB`;
+    expect(readme).toContain(`${megabytes(mixed.questions.bytes)} against ${megabytes(mixed.passages.bytes)}`);
+    const full = (id: string): Method => {
+      const found = results.methods.find((m) => m.id === id);
+      if (!found) throw new Error(`results.json has no ${id} method`);
+      return found;
+    };
+    for (const [label, run, method] of [
+      ["Dense", mixed.dense, full("dense")],
+      ["Hybrid", mixed.hybrid, full("hybrid")],
+    ] as const) {
+      expect(readme).toContain(`| ${label} | Full precision | ${six(method.metrics)} | |`);
+      expect(readme).toContain(`| ${label} | 8-bit | ${six(run.metrics)} | ${int.format(run.moved)} of ${int.format(dataset.questions)} |`);
+      expect(readme).toContain(`| ${label}, report part | 8-bit | ${six(run.heldOut)} | |`);
+      expect(readme).toContain(`${int.format(run.moved)} questions in the ${label} ranking (${((run.moved / dataset.questions) * 100).toFixed(1)}%)`);
+      // The README says the totals hold. That stops being true if any headline figure moves by 0.002 or more.
+      const gap = Math.max(...["1", "5", "10", "20"].map((k) => Math.abs((run.metrics.recall[k] ?? 0) - (method.metrics.recall[k] ?? 0))));
+      expect(Math.max(gap, Math.abs(run.metrics.mrr10 - method.metrics.mrr10), Math.abs(run.metrics.ndcg10 - method.metrics.ndcg10))).toBeLessThan(0.002);
+    }
+  });
+
   it("names the date of the run that wrote the results file", () => {
     expect(readme).toContain(results.generatedAt);
   });

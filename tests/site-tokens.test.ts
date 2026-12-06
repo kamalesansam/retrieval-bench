@@ -37,6 +37,12 @@ function results(recall5: number, denseCurve = [0.5, 0.6], hybridRecall: Record<
     ],
     split: { seed: 1, tuneArticles: 24, reportArticles: 24, tuneQuestions: 4760, reportQuestions: 5810 },
     tuning: { objective: "ndcg10", bm25: [], rrf: { depth: 100, grid: [] } },
+    mixed: {
+      questions: { dtype: "q8", bytes: 1 },
+      passages: { dtype: "fp32", bytes: 4 },
+      dense: { metrics: part(0.9), heldOut: part(0.9), moved: 0 },
+      hybrid: { metrics: part(0.9), heldOut: part(0.9), moved: 0 },
+    },
     ablations: [],
     featured: {
       index: 0,
