@@ -66,7 +66,7 @@ Under the steps, in place of the old closing paragraph: "The keyword method is c
 
 **Proof, inside the metrics disclosure,** a new paragraph after the one on the processor: "The search at the top of this page runs Dense and Hybrid on less: a {liveModelMb} MB build of the language model where the test used {fullModelMb} MB, and paragraph numbers stored in a quarter of the space. Scored that way on every test question, Dense has the right paragraph in its top ten for {liveDenseR10} of them and Hybrid for {liveHybridR10}. Single questions move: the right paragraph lands on another rank than in this table for {liveDenseMoved} of the questions with Dense and {liveHybridMoved} with Hybrid."
 
-**What is next.** Row 2 reads "Search by meaning", Shipped. Its line: "A language model matches a question to a paragraph even when they share no words. It runs in your browser." It links its issue until this change has a pull request number, then that pull request.
+**What is next.** Row 2 reads "Search by meaning", Shipped. Its line: "A language model matches a question to a paragraph even when they share no words. It runs in your browser." It links pull request 30, the one that ships it.
 
 **Footer.** One sentence more: "The language model is all-MiniLM-L6-v2 by the sentence-transformers project, in the ONNX conversion by Xenova, under the Apache 2.0 licence." One link control more: "all-MiniLM-L6-v2".
 

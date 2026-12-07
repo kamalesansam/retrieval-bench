@@ -72,7 +72,7 @@ The featured question is test question 3,854, "Who was the first person in space
 **What is next.** h2: "The baseline is set. Now to beat it."
 
 1. "Keyword search". "BM25, written from scratch and scored on every test question." Shipped. Links to pull request 9.
-2. "Search by meaning". "A language model matches a question to a paragraph even when they share no words. It runs in your browser." Shipped. Links to pull request 28.
+2. "Search by meaning". "A language model matches a question to a paragraph even when they share no words. It runs in your browser." Shipped. Links to pull request 30.
 3. "Both at once". "Keyword and meaning rankings merged into one list, scored on every test question." Shipped. Links to pull request 25.
 4. "A second read". "A stronger model re-reads the top twenty and reorders them." Next. Issue 3.
 5. "Where it fails". "The questions every method misses, grouped by cause." Planned. Issue 4.
