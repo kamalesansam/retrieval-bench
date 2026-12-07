@@ -1,9 +1,16 @@
 import { readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import { defineConfig, type Plugin } from "vite";
 import type { Results } from "./src/results.ts";
 import { fillTokens, siteTokens } from "./src/site-tokens.ts";
 
 const base = "/retrieval-bench/";
+
+/**
+ * The runtime's WebAssembly file, as the browser unpacks it. The page counts its bytes while it
+ * downloads, so it needs the size before the first one arrives (src/ui/embedder.ts).
+ */
+const runtimeBytes = statSync(createRequire(import.meta.url).resolve("onnxruntime-web/ort-wasm-simd-threaded.wasm")).size;
 
 /** Fills the {{numbers}} in the HTML from results.json, so the page says what the eval measured. */
 function resultsInHtml(): Plugin {
@@ -72,6 +79,7 @@ function preloadDisplayFont(): Plugin {
 
 export default defineConfig({
   base,
+  define: { __RUNTIME_BYTES__: String(runtimeBytes) },
   plugins: [resultsInHtml(), packedVectorsMatchResults(), dropUnusedRuntime(), preloadDisplayFont()],
   build: {
     target: "es2023",

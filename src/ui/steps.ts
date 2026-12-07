@@ -7,6 +7,13 @@ import type { MethodId } from "./meaning.ts";
 /** A position in one of the two merged lists, in words. Zero stands for a paragraph outside the part that was merged. */
 const place = (rank: number, by: string): string => (rank > 0 ? `number ${rank} by ${by}` : `outside the first ${RRF_DEPTH} by ${by}`);
 
+/** Which search the four steps on screen belong to. The switch that chooses it is a screen away. */
+const SHOWING: Record<MethodId, string> = {
+  bm25: "These steps show the keyword search.",
+  dense: "These steps show search by meaning.",
+  hybrid: "These steps show the two rankings merged.",
+};
+
 /**
  * "How it works": the four steps of the last search, with the real words and counts.
  * The build writes the same markup for the featured question (src/site-tokens.ts), so
@@ -20,6 +27,7 @@ export function mountSteps(): (report: SearchReport | null) => void {
   const words = byId<HTMLParagraphElement>("step-words");
   const weights = byId<HTMLTableSectionElement>("step-weights");
   const rank = byId<HTMLParagraphElement>("step-rank");
+  const showing = byId<HTMLParagraphElement>("steps-method");
   const lists: Record<MethodId, HTMLOListElement> = {
     bm25: steps,
     dense: byId<HTMLOListElement>("steps-dense"),
@@ -37,11 +45,24 @@ export function mountSteps(): (report: SearchReport | null) => void {
     text("dense-rank", `Best match: ${m.bestTitle ?? ""}.`);
   }
 
+  /**
+   * The merged search. A question of nothing but common words has no keyword ranking at all,
+   * which is not the same as a question whose words no paragraph has. The two read differently,
+   * as they do under Keywords, and with no keyword ranking step 4 gives no keyword position.
+   */
   function showBoth(query: string, bestTitle: string | null, m: MeaningReport): void {
     text("hybrid-question", query);
-    text("hybrid-keywords", m.keywordTitle === null ? "No paragraph has those words." : `Best match by keywords: ${m.keywordTitle}.`);
+    const keywords = !m.keywordsUsable
+      ? "Every word in that question is too common to search on."
+      : m.keywordTitle === null
+        ? "No paragraph has those words."
+        : `Best match by keywords: ${m.keywordTitle}.`;
+    text("hybrid-keywords", keywords);
     text("hybrid-meaning", `Best match by meaning: ${m.bestTitle ?? ""}.`);
-    text("hybrid-rank", `Best match: ${bestTitle ?? ""}. It is ${place(m.keywordRank, "keywords")} and ${place(m.meaningRank, "meaning")}.`);
+    const merged = m.keywordsUsable
+      ? `It is ${place(m.keywordRank, "keywords")} and ${place(m.meaningRank, "meaning")}.`
+      : `It is ${place(m.meaningRank, "meaning")}. There was no keyword ranking to merge.`;
+    text("hybrid-rank", `Best match: ${bestTitle ?? ""}. ${merged}`);
   }
 
   /** One row of step 3: the word, how many paragraphs have it, and a bar for its weight. */
@@ -64,6 +85,7 @@ export function mountSteps(): (report: SearchReport | null) => void {
   return (report) => {
     empty.hidden = report !== null;
     for (const [method, list] of Object.entries(lists)) list.hidden = report?.method !== method;
+    if (report) showing.textContent = SHOWING[report.method];
     if (!report) return;
     if (report.meaning) {
       if (report.method === "dense") showMeaning(report.query, report.meaning);

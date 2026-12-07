@@ -17,8 +17,8 @@ const LONG = 10;
 const SLOW_MS = 8000;
 const TYPE_MS = 45;
 const DEBOUNCE_MS = 150;
-/** The language model reads a question on the page's own thread, so it is asked less often than the keyword index. */
-const MODEL_DEBOUNCE_MS = 300;
+/** The language model reads a question on the page's own thread, so it runs at most this often while the visitor types. */
+const MODEL_MS = 300;
 /** How many of the question's numbers "How it works" prints. */
 const SAMPLE = 6;
 /** How long the box has to be quiet before a half-typed question is told it matches nothing. */
@@ -41,6 +41,8 @@ export interface MeaningReport {
   bestTitle: string | null;
   /** Article title of the best keyword match, or null when no paragraph has the words. */
   keywordTitle: string | null;
+  /** False when every word of the question was dropped as too common, so there is no keyword ranking at all. */
+  keywordsUsable: boolean;
   /** Where the best paragraph of the merged list stands in each list, or 0 when it is outside the part that was merged. */
   keywordRank: number;
   meaningRank: number;
@@ -109,6 +111,8 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
   let typing: AbortController | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let settle: ReturnType<typeof setTimeout> | undefined;
+  /** When the language model last ranked what was being typed, so the next run keeps its distance. */
+  let lastModelRun = 0;
   /** Counts the searches, so a ranking that waited for the language model can tell that a newer one has started. */
   let searches = 0;
 
@@ -214,6 +218,7 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
         bestScore: dense[0]?.score ?? 0,
         bestTitle: titleOf(dense[0]?.doc),
         keywordTitle: titleOf(keyword[0]?.doc),
+        keywordsUsable: explanation.terms.length > 0,
         keywordRank: lists[0].indexOf(top) + 1,
         meaningRank: lists[1].indexOf(top) + 1,
       };
@@ -248,6 +253,12 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
     }
     setStatus(line);
     onSearch({ query, method, explanation, hitCount: hits.length, elapsedMs, bestTitle: titleOf(best.doc), meaning: report });
+  }
+
+  /** Drops a search that was waiting for a pause in the typing. */
+  function stopWaiting(): void {
+    clearTimeout(timer);
+    timer = undefined;
   }
 
   function stopTyping(): void {
@@ -336,7 +347,7 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
   async function runQuestion(i: number, { fromStatus = false, keyboard = false } = {}): Promise<boolean> {
     stopTyping();
     const dropPending = () => {
-      clearTimeout(timer);
+      stopWaiting();
       clearTimeout(settle);
     };
     // A press in the status line takes the line over for its own messages, so what was waiting to be said there is dropped now.
@@ -369,13 +380,24 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
   input.addEventListener("input", () => {
     active = null;
     long = false;
-    clearTimeout(timer);
-    const wait = meaning.engine() && meaning.method() !== "bm25" ? MODEL_DEBOUNCE_MS : DEBOUNCE_MS;
-    timer = setTimeout(() => void search({ typing: true }), wait);
+    if (!meaning.engine() || meaning.method() === "bm25") {
+      clearTimeout(timer);
+      timer = setTimeout(() => void search({ typing: true }), DEBOUNCE_MS);
+      return;
+    }
+    // The language model is slower than the index, so it runs at most once every MODEL_MS while keys
+    // keep coming, in place of once after MODEL_MS of quiet. A run already waiting covers this key too.
+    if (timer !== undefined) return;
+    const wait = Math.max(0, MODEL_MS - (performance.now() - lastModelRun));
+    timer = setTimeout(() => {
+      timer = undefined;
+      lastModelRun = performance.now();
+      void search({ typing: true });
+    }, wait);
   });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    clearTimeout(timer);
+    stopWaiting();
     void search();
   });
   more.addEventListener("click", () => {

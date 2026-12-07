@@ -55,7 +55,7 @@
                 <button class="btn-primary" type="submit">Search</button>
               </div>
             </form>
-            <div class="method-row">
+            <div class="method-row" id="meaning-row" tabindex="-1">
               <button class="textbtn" id="meaning-load" type="button">Load search by meaning, 28 MB</button>
               <p class="small" id="meaning-status" role="status"></p>
               <button class="textbtn" id="meaning-retry" type="button" hidden>Try again</button>
@@ -236,6 +236,7 @@
           <div class="split-head">
             <h2 id="how-title">From your question to a ranking.</h2>
             <p>These steps follow the search box at the top. Change the question and they change with it.</p>
+            <p class="small" id="steps-method">These steps show the keyword search.</p>
           </div>
           <div class="split-body">
             <p id="steps-empty" hidden>The steps appear when the search at the top has a question.</p>
@@ -359,7 +360,7 @@
                 <p>BM25, written from scratch and scored on every test question.</p>
               </li>
               <li>
-                <a href="https://github.com/kamalesansam/retrieval-bench/pull/28">Search by meaning</a>
+                <a href="https://github.com/kamalesansam/retrieval-bench/issues/2">Search by meaning</a>
                 <span class="state">Shipped</span>
                 <p>A language model matches a question to a paragraph even when they share no words. It runs in your browser.</p>
               </li>
