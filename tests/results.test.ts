@@ -96,6 +96,28 @@ describe("the README", () => {
     }
   });
 
+  it("has the scores with packed passage vectors, the ranks that moved and the packed size", () => {
+    const { packed, mixed, dataset } = results;
+    expect(readme).toContain(`${int.format(packed.bytes)} bytes`);
+    const share = (moved: number): string => `${((moved / dataset.questions) * 100).toFixed(1)}%`;
+    let furthest = 0;
+    for (const [label, run, before] of [
+      ["Dense", packed.dense, mixed.dense],
+      ["Hybrid", packed.hybrid, mixed.hybrid],
+    ] as const) {
+      expect(readme).toContain(`| ${label} | 8-bit questions, packed passages | ${six(run.metrics)} | ${int.format(run.moved)} of ${int.format(dataset.questions)} |`);
+      expect(readme).toContain(`| ${label}, report part | 8-bit questions, packed passages | ${six(run.heldOut)} | |`);
+      expect(readme).toContain(`${int.format(run.moved)} questions (${share(run.moved)})`);
+      expect(readme).toContain(int.format(before.moved));
+      const full = results.methods.find((m) => m.id === label.toLowerCase())?.metrics;
+      if (!full) throw new Error(`results.json has no ${label} method`);
+      const gaps = ["1", "5", "10", "20"].map((k) => Math.abs((run.metrics.recall[k] ?? 0) - (full.recall[k] ?? 0)));
+      furthest = Math.max(furthest, ...gaps, Math.abs(run.metrics.mrr10 - full.mrr10), Math.abs(run.metrics.ndcg10 - full.ndcg10));
+    }
+    expect(readme).toContain(`No metric is further than ${furthest.toFixed(4)} from full precision`);
+    expect(readme).toContain(`${share(packed.dense.moved)} of the questions with Dense and ${share(packed.hybrid.moved)} with Hybrid`);
+  });
+
   it("names the date of the run that wrote the results file", () => {
     expect(readme).toContain(results.generatedAt);
   });
