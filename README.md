@@ -163,7 +163,7 @@ Rounding moves every vector a little, so the eval scores that case as well ([#28
 
 **What the page says.** Its metrics table keeps the full-precision scores. A paragraph under it gives the two top-ten figures of this table and says how often a live ranking puts the right paragraph on another rank than the table's: 13.1% of the questions with Dense and 5.5% with Hybrid.
 
-**What the button downloads.** 27,849,099 bytes in the 14 requests that deliver a file, measured in Chromium against a local build on 2026-12-07 with response headers counted, so the button says 28 MB.
+**What the button downloads.** 27,849,099 bytes in the 13 requests that deliver a file, measured in Chromium against a local build on 2026-12-07 with response headers counted, so the button says 28 MB.
 
 | Part | From | Bytes |
 | --- | --- | --- |

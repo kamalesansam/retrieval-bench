@@ -12,7 +12,7 @@ At rest, one new row sits in the search, between the search box and the status l
 
 On tap:
 
-- The button gives way to one line of text in the same row: "Loading the language model, 43%." The number is the share of the download that has arrived. It climbs from the press to the last byte and never steps back. If eight seconds pass without a byte: "Still loading. A slow connection can take a while.", and the percentage returns with the next byte. When the files are in, for the moment the model takes to start: "Starting the language model."
+- The button gives way to one line of text in the same row: "Loading the language model, 43%." The number is the share of the download that has arrived. It climbs from the press to the last byte and never steps back. If the number has not changed for eight seconds: "Still loading. A slow connection can take a while.", and the percentage returns the next time it changes. When the files are in, for the moment the model takes to start: "Starting the language model."
 - When the model is ready, the row becomes a switch of three text buttons: "Keywords", "Meaning", "Both". "Meaning" is underlined, which marks it as the one in use, and the question in the box is ranked again by meaning. The status line says "Ranked 2,067 paragraphs by meaning in N ms."
 - A tap on another button of the switch ranks the same question that way. "Both" says "Ranked 2,067 paragraphs both ways in N ms."
 - Everything the search did before works in every mode: typing ranks as you type, a test question marks its right paragraph, "Show the top ten" lists ten rows. "Show one it misses" picks a question that the method in use missed in the test.
@@ -31,7 +31,7 @@ Numbers in braces come from `results/results.json` at build time.
 **The row.**
 
 - At rest, a text button: "Load search by meaning, 28 MB".
-- Loading: "Loading the language model, N%." N is the share of the download that has arrived, with the model's weights, the runtime and the paragraph vectors each counted at the size it has on the wire. All three sizes are known before the first byte, so N never has to be taken back, and the figure on screen never falls. After eight seconds without a byte: "Still loading. A slow connection can take a while." When every byte is in: "Starting the language model.", which stays on screen until the model has started.
+- Loading: "Loading the language model, N%." N is the share of the download that has arrived, with the model's weights, the runtime and the paragraph vectors each counted at the size it has on the wire. All three sizes are known before the first byte, so N never has to be taken back, and the figure on screen never falls. When N has not changed for eight seconds: "Still loading. A slow connection can take a while.", until N changes again. When every byte is in: "Starting the language model.", which stays on screen until the model has started.
 - Ready, a group named "Rank by" for screen readers, with three text buttons: "Keywords", "Meaning", "Both". The one in use is underlined and carries `aria-pressed="true"`.
 - Failed: "The language model did not load." with the text button "Try again" beside it.
 - In a browser without WebAssembly: "This browser cannot run the language model. Keyword search still works."
@@ -86,7 +86,7 @@ Inputs, all fetched only after the tap on "Load search by meaning":
 | `data/passages.i8.bin`, the paragraph vectors at one byte per value | this site | 794,012 |
 | Transformers.js and the code that calls it | this site | 157,407 gzipped |
 
-Together 27,849,099 bytes in the 14 requests that deliver a file, measured in Chromium against the local build on 2026-12-07 with response headers counted: 28 MB, the figure on the button. The browser keeps the model in its cache, so a second visit loads it from there.
+Together 27,849,099 bytes in the 13 requests that deliver a file, measured in Chromium against the local build on 2026-12-07 with response headers counted: 28 MB, the figure on the button. The browser keeps the model in its cache, so a second visit loads it from there.
 
 The paragraph vectors are the ones the eval scores. CI embeds the paragraphs at full precision, `scripts/pack.ts` packs them to one byte per value, and `scripts/eval.ts` packs them the same way and scores all {questions} questions against them with 8-bit question vectors (`results.packed`). The build fails if the file's size is not the size the eval recorded.
 
@@ -96,7 +96,7 @@ The paragraph vectors are the ones the eval scores. CI embeds the paragraphs at 
 | Loading | The row says what is loading and how far it is. The search keeps working with keywords meanwhile. While the model reads a question the last ranking stays on screen. |
 | Error | "The language model did not load." with "Try again". The question stays in the box, and the keyword ranking stays on screen. The parts that did not fail are still downloading, and nothing they report is allowed over that sentence. A press on "Try again" starts the whole load again and can succeed. |
 | Offline | Once the model is loaded, all three modes work without a network. Before that the load fails with the error line. |
-| Slow network | The percentage shows that the download is alive. No sentence stands still for more than eight seconds: after that the row says the connection is slow, which also covers a host that takes the request and never answers. |
+| Slow network | The percentage shows that the download is alive. When it has not changed for eight seconds the row says that the connection is slow, and goes on saying so until the percentage changes. That covers a line so slow that one percent takes longer than that, and a host that takes the request and never answers. |
 | No results | Meaning and Both rank any text. Keywords keeps its two sentences. |
 | Permission denied | Does not apply: the page asks for no permission. |
 | Validation | Does not apply: any text is a valid question. |
@@ -111,7 +111,7 @@ First view: no new request. The script of the first view grows by at most 3 KB g
 1. No breach of rules 1 to 45, and no new colour, family or weight. (A1, A2, A3)
 2. Before the tap, the page requests nothing from huggingface.co, no `.wasm` file and no vector file. (C1)
 3. The figure on the button is the measured transfer of everything the tap downloads, rounded to whole megabytes. (A4)
-4. The row is 44 px tall in every state at 360, 390, 768 and 1280 px, and the status line and the list do not move when the state changes. No sentence in the row stands still for more than eight seconds while a load runs. (D3)
+4. The row is 44 px tall in every state at 360, 390, 768 and 1280 px, and the status line and the list do not move when the state changes. While a load runs, no sentence but the one for a slow connection stands still for more than eight seconds. (D3)
 5. With the model ready, each of the three buttons ranks the question in the box, marks itself as in use, and the right paragraph of a test question is marked in each mode. (A5)
 6. The band "How it works" names the method the steps belong to, and the steps show real values from the last search. (A5)
 7. Every state in the table can be reached and reads as written. (D3)
