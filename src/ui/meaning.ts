@@ -1,9 +1,7 @@
-import { DenseIndex } from "../core/dense.ts";
-import { unpack } from "../core/pack.ts";
+import type { DenseIndex } from "../core/dense.ts";
 import type { Results } from "../results.ts";
-import { loadPassageVectors } from "./data.ts";
 import { byId, make } from "./dom.ts";
-import type { Embed, EmbedderSource, Report } from "./embedder.ts";
+import type { Embed, EmbedderSource } from "./embedder.ts";
 
 export type MethodId = "bm25" | "dense" | "hybrid";
 
@@ -22,15 +20,19 @@ export interface Meaning {
   fail(): void;
 }
 
-/** How long a download may report nothing before the row says the connection is slow. */
+/** How long a download may bring no byte before the row says the connection is slow. */
 const STALLED_MS = 8000;
+
+/** What the row says while a load runs. */
+type Saying = "loading" | "stalled" | "starting";
 
 const isMethod = (value: string | undefined): value is MethodId => value === "bm25" || value === "dense" || value === "hybrid";
 
 /**
  * The row between the search box and the status line: first the button that loads the
  * language model, then the progress of that load, then the switch between the three methods.
- * Nothing is fetched before the button is pressed. `onChange` runs when the method in use changes.
+ * Nothing is fetched before the button is pressed, and the code that loads is fetched then too.
+ * `onChange` runs when the method in use changes.
  */
 export function mountMeaning(results: Results, onChange: () => void): Meaning {
   const loadButton = byId<HTMLButtonElement>("meaning-load");
@@ -50,21 +52,28 @@ export function mountMeaning(results: Results, onChange: () => void): Meaning {
   let engine: Engine | null = null;
   /** Counts the loads. A load that was given up keeps running, and must not write to the row. */
   let attempt = 0;
+  /** The percentage on screen, as its own element: it changes too often to be read out, so it is hidden from screen readers. */
+  let figure: HTMLSpanElement | null = null;
 
   function select(next: MethodId): void {
     method = next;
     for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset["method"] === next));
   }
 
-  /** The sentence of the row. Only the words are announced: the percentage changes too often to be read out. */
-  function say(sentence: string, percent?: number): void {
-    if (percent === undefined) {
-      status.textContent = sentence;
+  /** The sentence of a running load. A new percentage changes only the figure, so the sentence is announced once. */
+  function say(saying: Saying, percent: number): void {
+    if (saying !== "loading") {
+      figure = null;
+      status.textContent = saying === "stalled" ? "Still loading. A slow connection can take a while." : "Starting the language model.";
       return;
     }
-    const figure = make("span", undefined, `, ${percent}%`);
+    if (figure?.isConnected) {
+      figure.textContent = `, ${percent}%`;
+      return;
+    }
+    figure = make("span", undefined, `, ${percent}%`);
     figure.setAttribute("aria-hidden", "true");
-    status.replaceChildren(sentence, figure, ".");
+    status.replaceChildren("Loading the language model", figure, ".");
   }
 
   /**
@@ -86,7 +95,8 @@ export function mountMeaning(results: Results, onChange: () => void): Meaning {
     engine = null;
     select("bm25");
     group.hidden = true;
-    say("The language model did not load.");
+    figure = null;
+    status.textContent = "The language model did not load.";
     retry.hidden = false;
     follow(retry);
   }
@@ -98,40 +108,36 @@ export function mountMeaning(results: Results, onChange: () => void): Meaning {
     retry.hidden = true;
     hold(keyboard);
     if (typeof WebAssembly !== "object") {
-      say("This browser cannot run the language model. Keyword search still works.");
+      status.textContent = "This browser cannot run the language model. Keyword search still works.";
       return;
     }
 
-    // One percentage over everything the press downloads, so no part of the load is silent.
-    const loaded = new Map<string, number>();
-    const totals = new Map<string, number>([["vectors", vectorBytes]]);
-    let shown = -1;
+    let percent = 0;
     let stalled: ReturnType<typeof setTimeout> | undefined;
-    const waited = (): void => {
-      if (current()) say("Still loading. A slow connection can take a while.");
-    };
-    const sum = (map: Map<string, number>): number => [...map.values()].reduce((a, b) => a + b, 0);
-    const report: Report = (part, bytes, total) => {
-      if (!current()) return;
-      loaded.set(part, bytes);
-      totals.set(part, total);
-      const percent = Math.min(99, Math.floor((sum(loaded) / sum(totals)) * 100));
-      if (percent === shown) return;
-      shown = percent;
-      say("Loading the language model", percent);
+    const watch = (): void => {
       clearTimeout(stalled);
-      stalled = setTimeout(waited, STALLED_MS);
+      stalled = setTimeout(() => {
+        if (current()) say("stalled", percent);
+      }, STALLED_MS);
     };
-
-    report("runtime", 0, 0);
+    say("loading", percent);
+    watch();
+    let loaded: Engine;
     try {
-      const vectors = loadPassageVectors(vectorBytes, (bytes) => report("vectors", bytes, vectorBytes));
-      const embedder = import("./embedder.ts").then(({ loadEmbedder }) => loadEmbedder(source, report));
-      const [embed, packed] = await Promise.all([embedder, vectors]);
-      if (!current()) return;
-      clearTimeout(stalled);
-      say("Starting the language model.");
-      engine = { embed, index: new DenseIndex(unpack(packed, source.dims), source.dims) };
+      const { loadEngine } = await import("./engine.ts");
+      loaded = await loadEngine(source, vectorBytes, (share) => {
+        if (!current()) return;
+        if (share >= 1) {
+          // Every byte is in. What is left is the start of the model, which the row names.
+          clearTimeout(stalled);
+          say("starting", percent);
+          return;
+        }
+        // The share is honest as it comes. The figure still never steps back on screen.
+        percent = Math.max(percent, Math.min(99, Math.floor(share * 100)));
+        say("loading", percent);
+        watch();
+      });
     } catch {
       clearTimeout(stalled);
       // The parts that did not fail are still downloading. Close this load, so nothing of it
@@ -141,7 +147,11 @@ export function mountMeaning(results: Results, onChange: () => void): Meaning {
       failed();
       return;
     }
-    say("");
+    clearTimeout(stalled);
+    if (!current()) return;
+    engine = loaded;
+    figure = null;
+    status.textContent = "";
     select("dense");
     group.hidden = false;
     const pressed = buttons.find((button) => button.dataset["method"] === "dense");

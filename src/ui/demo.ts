@@ -382,7 +382,11 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
     long = false;
     if (!meaning.engine() || meaning.method() === "bm25") {
       clearTimeout(timer);
-      timer = setTimeout(() => void search({ typing: true }), DEBOUNCE_MS);
+      timer = setTimeout(() => {
+        // A handle that has fired must not look like a run still waiting: the model's branch below checks for one.
+        timer = undefined;
+        void search({ typing: true });
+      }, DEBOUNCE_MS);
       return;
     }
     // The language model is slower than the index, so it runs at most once every MODEL_MS while keys

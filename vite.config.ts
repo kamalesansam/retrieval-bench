@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
+import { gzipSync } from "node:zlib";
 import { defineConfig, type Plugin } from "vite";
 import type { Results } from "./src/results.ts";
 import { fillTokens, siteTokens } from "./src/site-tokens.ts";
@@ -7,10 +8,13 @@ import { fillTokens, siteTokens } from "./src/site-tokens.ts";
 const base = "/retrieval-bench/";
 
 /**
- * The runtime's WebAssembly file, as the browser unpacks it. The page counts its bytes while it
- * downloads, so it needs the size before the first one arrives (src/ui/embedder.ts).
+ * The runtime's WebAssembly file. The page counts its bytes while it downloads, so it needs two
+ * sizes before the first byte arrives (src/ui/embedder.ts): the file as the browser unpacks it,
+ * and the file gzipped, which is about what a server that compresses it puts on the wire.
  */
-const runtimeBytes = statSync(createRequire(import.meta.url).resolve("onnxruntime-web/ort-wasm-simd-threaded.wasm")).size;
+const runtimeFile = readFileSync(createRequire(import.meta.url).resolve("onnxruntime-web/ort-wasm-simd-threaded.wasm"));
+const runtimeBytes = runtimeFile.byteLength;
+const runtimeWireBytes = gzipSync(runtimeFile).byteLength;
 
 /** Fills the {{numbers}} in the HTML from results.json, so the page says what the eval measured. */
 function resultsInHtml(): Plugin {
@@ -79,7 +83,7 @@ function preloadDisplayFont(): Plugin {
 
 export default defineConfig({
   base,
-  define: { __RUNTIME_BYTES__: String(runtimeBytes) },
+  define: { __RUNTIME_BYTES__: String(runtimeBytes), __RUNTIME_WIRE_BYTES__: String(runtimeWireBytes) },
   plugins: [resultsInHtml(), packedVectorsMatchResults(), dropUnusedRuntime(), preloadDisplayFont()],
   build: {
     target: "es2023",
