@@ -7,6 +7,7 @@
  * It also scores the questions as a browser would embed them, with the 8-bit build of the model,
  * against the same full-precision passage vectors, and then against the passage vectors packed
  * into one byte per value, the form in which a page can afford to download them.
+ * Last, it reorders Hybrid's top 20 by the cross-encoder scores that scripts/rerank.ts stored.
  */
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { ANSERINI_PARAMS, Bm25Index, DEFAULT_PARAMS, type Bm25Params } from "../src/core/bm25.ts";
@@ -17,12 +18,14 @@ import { reciprocalRankFusion, RRF_DEPTH, RRF_K } from "../src/core/fusion.ts";
 import { CURVE_MAX_K, round, summarize, type Summary } from "../src/core/metrics.ts";
 import { countMoved, countOutcomes, encodeRanks, MAX_RANK } from "../src/core/outcomes.ts";
 import { pack, unpack } from "../src/core/pack.ts";
+import { compareRanks, rerank } from "../src/core/rerank.ts";
 import { countedDrift, DENSE_TOLERANCE, drift, EXACT, MIXED_TOLERANCE, within, type Tolerance } from "../src/core/reproduce.ts";
 import { splitQuestions, SPLIT_SEED, tuningArticles } from "../src/core/split.ts";
 import { tokenize } from "../src/core/tokenize.ts";
 import { BM25_GRID, pickBest, RRF_GRID } from "../src/core/tuning.ts";
 import type { Method, MixedRun, Results } from "../src/results.ts";
-import { BROWSER_DTYPE, CORPUS_PATH, EMBEDDER, MODEL_CACHE, MODEL_FILES, PACKED_DTYPE, QUESTIONS_PATH, RESULTS_PATH, SQUAD } from "./source.ts";
+import { describeRerank, readRerank } from "./rerank-store.ts";
+import { BROWSER_DTYPE, CORPUS_PATH, EMBEDDER, MODEL_CACHE, MODEL_FILES, PACKED_DTYPE, QUESTIONS_PATH, RERANK_DEPTH, RERANKER, RESULTS_PATH, SQUAD } from "./source.ts";
 import { describeInputs, readVectors } from "./vectors.ts";
 
 /** "Who was the first person in space?" The demo runs it on load, so it has to be a clean hit. */
@@ -92,12 +95,11 @@ const top = (runs: readonly Run[]): Run[] => runs.map((r) => ({ ranked: r.ranked
 const bm25 = score(top(bm25Lists));
 
 // The vectors come from scripts/embed.ts. This step only compares them, so it needs no model.
-const vectors = await readVectors(
-  describeInputs(
-    texts,
-    questions.map(([, q]) => q),
-  ),
+const vectorInputs = describeInputs(
+  texts,
+  questions.map(([, q]) => q),
 );
+const vectors = await readVectors(vectorInputs);
 const denseIndex = new DenseIndex(vectors.passages, EMBEDDER.dims);
 const denseRuns = (questionVectors: Float32Array, passages: DenseIndex = denseIndex): Run[] =>
   questions.map((_, i) => ({
@@ -115,7 +117,8 @@ const fuse = (i: number, k: number, denseSide: readonly Run[] = denseLists): Run
 const rrfGrid = RRF_GRID.map((k) => ({ setting: k, score: summarize(split.tune.map((i) => fuse(i, k))).ndcg10 }));
 const bestK = pickBest(rrfGrid).setting;
 if (bestK !== RRF_K) throw new Error(`the tuning part now picks a fusion constant of ${bestK}. Set RRF_K in src/core/fusion.ts to that.`);
-const hybrid = score(everyQuestion.map((i) => fuse(i, RRF_K)));
+const hybridRuns = everyQuestion.map((i) => fuse(i, RRF_K));
+const hybrid = score(hybridRuns);
 
 // What a browser would score. Only the question vectors change: they come from the 8-bit build.
 // The passage vectors, BM25 and the fusion constant stay as above, so nothing is tuned here.
@@ -124,12 +127,12 @@ const mixedRun = (runs: readonly Run[], full: { ranks: string }): MixedRun => {
   const { metrics, heldOut, ranks } = score(runs);
   return { metrics, heldOut, moved: countMoved(ranks, full.ranks) };
 };
-const modelBytes = async (file: string): Promise<number> => {
-  const path = `${MODEL_CACHE}/${EMBEDDER.model}/${EMBEDDER.revision}/${file}`;
+const modelBytes = async (file: string, model: { model: string; revision: string } = EMBEDDER, script = "embed"): Promise<number> => {
+  const path = `${MODEL_CACHE}/${model.model}/${model.revision}/${file}`;
   try {
     return (await stat(path)).size;
   } catch {
-    throw new Error(`${path} is missing. Run \`npm run embed -- --force\` to download the model.`);
+    throw new Error(`${path} is missing. Run \`npm run ${script} -- --force\` to download the model.`);
   }
 };
 const mixed: Results["mixed"] = {
@@ -154,6 +157,29 @@ const packed: Results["packed"] = {
     everyQuestion.map((i) => fuse(i, RRF_K, packedLists)),
     hybrid,
   ),
+};
+
+// Hybrid's top 20, reordered by the cross-encoder (scripts/rerank.ts). Only the order within the 20 changes,
+// so recall@20 must stay exactly Hybrid's. Nothing is tuned: the scores are used as the model gives them.
+if (RERANK_DEPTH !== CURVE_MAX_K) throw new Error("the reranker must reorder exactly the depth the metrics cover");
+const stored = await readRerank(
+  describeRerank(
+    vectorInputs.inputs,
+    questions.map(([, q]) => q),
+    hybridRuns.map((r) => r.ranked),
+  ),
+);
+if (!stored) throw new Error("results/rerank is missing or was made from other rankings or another model. Run `npm run rerank` first.");
+const rerankedRuns = hybridRuns.map((r, i) => ({ ranked: rerank(r.ranked, stored.scores.subarray(i * RERANK_DEPTH, (i + 1) * RERANK_DEPTH)), relevant: r.relevant }));
+const reranked = score(rerankedRuns);
+if (reranked.metrics.recall["20"] !== hybrid.metrics.recall["20"]) throw new Error("reranking changed recall@20, so it moved a passage in or out of the top 20");
+const rerankResult: Results["rerank"] = {
+  model: { id: RERANKER.model, revision: RERANKER.revision, dtype: RERANKER.dtype, bytes: await modelBytes(RERANKER.file, RERANKER, "rerank") },
+  depth: RERANK_DEPTH,
+  metrics: reranked.metrics,
+  heldOut: reranked.heldOut,
+  ...compareRanks(hybrid.ranks, reranked.ranks),
+  latency: stored.meta.latency,
 };
 
 // Two decisions undone, one at a time, to show what each was worth on both parts.
@@ -226,6 +252,7 @@ const fresh: Results = {
   },
   mixed,
   packed,
+  rerank: rerankResult,
   ablations,
   featured: {
     index: featuredIndex,
@@ -261,9 +288,10 @@ if (check) {
       a: r.ablations,
       f: r.featured,
       x: [r.mixed.questions, r.mixed.passages, r.packed.dtype, r.packed.bytes],
+      r: [r.rerank.model, r.rerank.depth],
       m: r.methods.map(({ id, label, params, model }) => ({ id, label, params, model })),
     });
-  if (frame(committed) !== frame(fresh)) fail("the dataset, the split, a setting, the BM25 grid, an ablation, a model file, the packed vectors' size or the featured question changed");
+  if (frame(committed) !== frame(fresh)) fail("the dataset, the split, a setting, the BM25 grid, an ablation, a model file, the packed vectors' size, the reranker or the featured question changed");
   const sameGrid =
     committed.tuning.rrf.depth === fresh.tuning.rrf.depth &&
     committed.tuning.rrf.grid.length === fresh.tuning.rrf.grid.length &&
@@ -297,6 +325,14 @@ if (check) {
       fail(`${label} moved by more than the allowed ${MIXED_TOLERANCE.metric} per metric or ${MIXED_TOLERANCE.ranks * 100}% of questions\nfresh ${figures(after.metrics)}`);
     }
   }
+  // The reranked run keeps counts of moved ranks, not every rank, so it is compared like the runs above.
+  // Its scores come from a full-precision model, so it is held to the dense tolerance. The latency is the
+  // measurement of the machine that stored the scores and is not compared: scripts/rerank.ts prints this one's.
+  for (const side of ["up", "down"] as const) {
+    const d = countedDrift({ ...committed.rerank, moved: committed.rerank[side] }, { ...fresh.rerank, moved: fresh.rerank[side] });
+    console.log(`Hybrid reranked, ranks moved ${side}: ${fresh.rerank[side]} here, ${committed.rerank[side]} in the committed run, largest metric difference ${d.metric.toFixed(4)}`);
+    if (!within(d, DENSE_TOLERANCE)) fail(`the reranked run moved by more than the allowed ${DENSE_TOLERANCE.metric} per metric or ${DENSE_TOLERANCE.ranks * 100}% of questions\nfresh ${figures(fresh.rerank.metrics)}`);
+  }
   console.log(`${RESULTS_PATH} reproduced (${questions.length} questions, ${fresh.methods.length} methods, ${seconds.toFixed(1)} s)`);
 } else {
   await writeFile(RESULTS_PATH, JSON.stringify(fresh, null, 2) + "\n");
@@ -310,5 +346,8 @@ if (check) {
   ] as const) {
     console.log(`${label}: ${figures(run.metrics)}\n  report part: ${figures(run.heldOut)}\n  ${run.moved} ranks moved from full precision`);
   }
+  console.log(
+    `Hybrid reranked by ${RERANKER.model}: ${figures(rerankResult.metrics)}\n  report part: ${figures(rerankResult.heldOut)}\n  ${rerankResult.up} questions moved up, ${rerankResult.down} down`,
+  );
   for (const a of ablations) console.log(`${a.label}\n  tuning part: ${figures(a.tune)}\n  report part: ${figures(a.report)}`);
 }

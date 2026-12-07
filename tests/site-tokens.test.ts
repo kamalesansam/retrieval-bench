@@ -49,6 +49,15 @@ function results(recall5: number, denseCurve = [0.5, 0.6], hybridRecall: Record<
       dense: { metrics: part(0.9), heldOut: part(0.9), moved: 0 },
       hybrid: { metrics: part(0.9), heldOut: part(0.9), moved: 0 },
     },
+    rerank: {
+      model: { id: "org/reranker", revision: "def", dtype: "fp32", bytes: 1 },
+      depth: 20,
+      metrics: part(0.9),
+      heldOut: part(0.9),
+      up: 0,
+      down: 0,
+      latency: { p50Ms: 1, p95Ms: 2, questions: 6, machine: "m" },
+    },
     ablations: [],
     featured: {
       index: 0,

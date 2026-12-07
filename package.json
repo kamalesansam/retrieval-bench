@@ -11,6 +11,8 @@
   "scripts": {
     "data": "node scripts/build-data.ts",
     "embed": "node scripts/embed.ts",
+    "rerank": "node scripts/rerank.ts",
+    "rerank:check": "node scripts/rerank.ts --check",
     "eval": "node scripts/eval.ts",
     "eval:check": "node scripts/eval.ts --check",
     "typecheck": "tsc --noEmit",

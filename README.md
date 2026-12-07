@@ -1,6 +1,6 @@
 # retrieval-bench
 
-Measures how well different retrievers find the right passage for a RAG system, on the SQuAD v1.1 dev set, with the same search running live in the browser. Today it scores three retrievers: a BM25 baseline written from scratch, dense retrieval with a small embedding model, and a hybrid that merges the two rankings. Reranked retrieval follows in the open issues.
+Measures how well different retrievers find the right passage for a RAG system, on the SQuAD v1.1 dev set, with the same search running live in the browser. Today it scores three retrievers: a BM25 baseline written from scratch, dense retrieval with a small embedding model, and a hybrid that merges the two rankings. A cross-encoder that reorders Hybrid's top 20 is measured in the eval; in the browser it follows in the open issues.
 
 **Live demo:** https://kamalesansam.github.io/retrieval-bench/
 
@@ -163,6 +163,27 @@ Rounding moves every vector a little, so the eval scores that case as well ([#28
 
 **What the page will say.** Its metrics table keeps the full-precision scores. Beside them it will give the two top-ten figures of this table and say how often a live ranking puts the right paragraph on another rank than the table's: 13.1% of the questions with Dense and 5.5% with Hybrid.
 
+## Reranking the top 20
+
+Hybrid has the right paragraph somewhere in its top 20 for 98.7% of the questions, but first for only 75.6%. A cross-encoder can close that gap. The rankers above judge a question and a paragraph separately (shared words, or two vectors compared afterwards). A cross-encoder reads the two together, as one input, and gives the pair one score. That is closer reading and far more work: one pass of the model for every paragraph, at search time. So it only reorders a short list that a fast ranker has already found.
+
+The eval measures that on every question ([#32](https://github.com/kamalesansam/retrieval-bench/issues/32)). `npm run rerank` takes Hybrid's top 20 for each of the 10,570 questions and scores the 20 pairs in one batch with [`ms-marco-MiniLM-L-6-v2`](https://huggingface.co/Xenova/ms-marco-MiniLM-L-6-v2) at commit `a09144355adeed5f58c8ed011d209bf8ee5a1fec`, at full precision (90,992,115 bytes). The eval reorders each top 20 by those scores. Equal scores keep Hybrid's order. The model was trained on MS MARCO, a web search set, and nothing is tuned here: the scores are used as the model gives them.
+
+| Method | Recall@1 | Recall@5 | Recall@10 | Recall@20 | MRR@10 | nDCG@10 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hybrid | 0.756 | 0.952 | 0.974 | 0.987 | 0.843 | 0.875 |
+| Hybrid, reranked | 0.873 | 0.973 | 0.983 | 0.987 | 0.917 | 0.934 |
+| Hybrid, report part | 0.733 | 0.948 | 0.972 | 0.986 | 0.828 | 0.864 |
+| Hybrid reranked, report part | 0.860 | 0.970 | 0.983 | 0.986 | 0.908 | 0.927 |
+
+**Reranking puts the right paragraph first for 87.3% of the questions, against 75.6% for Hybrid.** The gain holds on the report part, which played no part in any choice: 0.860 against 0.733. MRR@10 rises from 0.843 to 0.917. Recall@20 cannot change, because the reranker only reorders the 20 it is given, and the eval fails if it does.
+
+**It is not free of mistakes.** Against Hybrid's order, 1,930 questions move up and 481 move down, out of 10,570. For those 481 the model likes another paragraph of the 20 better than the one the question was written from.
+
+**It is slow.** Scoring one question's 20 paragraphs took 685 ms at the median and 1,339 ms at the 95th percentile, timed over all 10,570 questions on the machine that wrote the scores: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 threads, linux x64, Node 26.14.0. A search page that offers reranking has to say so.
+
+**How the scores are kept.** Scoring every question takes over two hours on that machine, too long for every pull request. So the scores are committed beside the results file, in [`results/rerank/`](results/rerank/) (1.3 MB with the candidate lists), keyed to the model and to every input. On every run `npm run rerank:check`, which CI runs, scores every 50th question again, 212 in all: the fresh scores must match the committed ones within 0.01, and it prints the latency of the machine it runs on. The eval then reproduces the table from the committed scores.
+
 ## Design
 
 The demo follows [`DESIGN.md`](DESIGN.md): two neutrals and one accent, two type families, one spacing scale, a short list of things that move. The page was built from a written spec, [`docs/specs/pitch-page.md`](docs/specs/pitch-page.md), and graded by a separate review, [`docs/specs/pitch-page.review.md`](docs/specs/pitch-page.review.md).
@@ -174,6 +195,7 @@ npm ci
 npm test            # unit tests for the tokeniser, BM25, the vector search, the fusion, the split, the metrics and the corpus builder
 npm run data        # download SQuAD dev, check SHA-256, write public/data
 npm run embed       # download the pinned model (90 MB) and embed every passage and question into data/vectors
+npm run rerank      # check the committed reranker scores on a sample and time them here; rescores every question (over two hours) only if they are stale
 npm run eval        # tune on one half, score all questions with every method, write results/results.json
 npm run eval:check  # what CI runs: fail if results.json does not reproduce
 npm run dev         # the demo at http://localhost:5173/retrieval-bench/
@@ -185,12 +207,13 @@ Needs Node 26, the current LTS (`nvm use` reads `.nvmrc`). Node runs the TypeScr
 
 - Data: [SQuAD v1.1](https://rajpurkar.github.io/SQuAD-explorer/) by Rajpurkar, Zhang, Lopyrev and Liang (2016), licensed CC BY-SA 4.0. The derived passage and question files served by the demo carry the same licence. The raw file is downloaded at build time and not committed.
 - Model: [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) by the sentence-transformers project, in the [ONNX conversion by Xenova](https://huggingface.co/Xenova/all-MiniLM-L6-v2), Apache-2.0. It is downloaded at build time and not committed.
+- Reranker: [ms-marco-MiniLM-L6-v2](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2) by the sentence-transformers project, trained on MS MARCO, in the [ONNX conversion by Xenova](https://huggingface.co/Xenova/ms-marco-MiniLM-L-6-v2), Apache-2.0. It is downloaded at build time and not committed; its scores for this data are, in `results/rerank/`.
 - Fonts: Cormorant Garamond and IBM Plex Sans, SIL Open Font License, self-hosted through Fontsource.
 - Code: MIT.
 
 ## What is next
 
 1. [#2](https://github.com/kamalesansam/retrieval-bench/issues/2) Dense search in the browser: the model loads only on request, with its size shown on the control. The scores are in (above), including the scores of the search exactly as the page will run it. The live search is next.
-2. [#3](https://github.com/kamalesansam/retrieval-bench/issues/3) Cross-encoder reranking of the top 20 with per-query latency.
+2. [#3](https://github.com/kamalesansam/retrieval-bench/issues/3) Cross-encoder reranking of the top 20 with per-query latency. Measured in the eval (above); reranking in the browser, on request, is next.
 3. [#4](https://github.com/kamalesansam/retrieval-bench/issues/4) Failure analysis of the questions every method misses.
 4. [#6](https://github.com/kamalesansam/retrieval-bench/issues/6) Embedding precision study: float32, int8 and binary vectors.
