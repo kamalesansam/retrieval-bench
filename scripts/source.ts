@@ -35,6 +35,9 @@ export const BROWSER_DTYPE = "q8";
 /** The weight file of each build inside the model repository. */
 export const MODEL_FILES = { fp32: "onnx/model.onnx", q8: "onnx/model_quantized.onnx" } as const;
 
+/** How the passage vectors will be stored for the page: one signed byte per value (src/core/pack.ts). The eval scores them packed that way. */
+export const PACKED_DTYPE = "int8";
+
 export const MODEL_CACHE = "data/models";
 export const PASSAGE_VECTORS_PATH = "data/vectors/passages.f32";
 export const QUESTION_VECTORS_PATH = "data/vectors/questions.f32";

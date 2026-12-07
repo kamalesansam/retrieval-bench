@@ -28,7 +28,7 @@ A RAG answer can only be as good as the passages handed to the model. Retrieval 
 | Dense (all-MiniLM-L6-v2) | 0.625 | 0.865 | 0.920 | 0.953 | 0.728 | 0.775 |
 | Hybrid (k 2) | 0.756 | 0.952 | 0.974 | 0.987 | 0.843 | 0.875 |
 
-Source: [`results/results.json`](results/results.json), written by `npm run eval` on 2026-12-06 over all 10,570 dev questions. The file also holds the rank of every question's passage for each method, which the demo draws. CI rebuilds the corpus from the checksummed download, embeds everything again, repeats the tuning and fails if the file does not reproduce (see "Reproducing the dense numbers"). Unit tests fail if a table in this README stops matching the file.
+Source: [`results/results.json`](results/results.json), written by `npm run eval` on 2026-12-07 over all 10,570 dev questions. The file also holds the rank of every question's passage for each method, which the demo draws. CI rebuilds the corpus from the checksummed download, embeds everything again, repeats the tuning and fails if the file does not reproduce (see "Reproducing the dense numbers"). Unit tests fail if a table in this README stops matching the file.
 
 **Merging the two rankings puts the right passage in the top ten for 97.4% of questions, against 94.0% for BM25 alone.** Hybrid has it there for 394 questions that BM25 misses and loses 37 that BM25 had. The gain is in recall from rank 2 down. At rank 1 BM25 alone is still slightly ahead (0.761 against 0.756): fusion pulls a passage that both lists like above one that only BM25 ranks first, and on SQuAD BM25's first pick is usually right.
 
@@ -108,7 +108,7 @@ flowchart LR
 
 BM25 is integer counts and IEEE doubles, so CI must reproduce its scores exactly, on any machine.
 
-An embedding model gives no such promise: ONNX Runtime picks different instructions on different processors. So the first question was how far two machines actually disagree. The committed results come from an Apple-silicon laptop, and CI re-embeds all 12,637 texts on an x86 Linux runner and compares.
+An embedding model gives no such promise: ONNX Runtime picks different instructions on different processors. So the first question was how far two machines actually disagree. The first committed results came from an Apple-silicon laptop, and CI re-embedded all 12,637 texts on an x86 Linux runner and compared.
 
 | Model build | Largest metric difference | Ranks that differ | CI run |
 | --- | --- | --- | --- |
@@ -119,6 +119,8 @@ With the 8-bit build the summary metrics looked stable, but more than one questi
 
 The check still has a small stated tolerance for the dense method, and for Hybrid, which is built on it, as headroom for processors not yet tried (`DENSE_TOLERANCE` in `src/core/reproduce.ts`): no metric may differ by more than 0.001, and at most 0.5% of questions may have their passage on a different rank. `npm run eval:check` prints the difference it saw.
 
+Since 2026-12-07 the committed file is written on an x86 Linux machine. For BM25 and for the two full-precision methods that changed nothing: the new run matched the laptop's file on every rank of every question.
+
 What this means for the browser search: a 90 MB download is heavy for a web page, and the 23 MB build does not rank the same. The next section measures that trade-off.
 
 ## What a browser can load
@@ -128,19 +130,38 @@ The live search will embed the visitor's question in the page ([#2](https://gith
 | Method | Question vectors | Recall@1 | Recall@5 | Recall@10 | Recall@20 | MRR@10 | nDCG@10 | Ranks that moved |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Dense | Full precision | 0.625 | 0.865 | 0.920 | 0.953 | 0.728 | 0.775 | |
-| Dense | 8-bit | 0.626 | 0.864 | 0.919 | 0.953 | 0.728 | 0.775 | 1,365 of 10,570 |
-| Dense, report part | 8-bit | 0.611 | 0.855 | 0.915 | 0.951 | 0.716 | 0.765 | |
+| Dense | 8-bit | 0.626 | 0.864 | 0.919 | 0.953 | 0.728 | 0.774 | 1,368 of 10,570 |
+| Dense, report part | 8-bit | 0.611 | 0.855 | 0.915 | 0.951 | 0.716 | 0.764 | |
 | Hybrid | Full precision | 0.756 | 0.952 | 0.974 | 0.987 | 0.843 | 0.875 | |
-| Hybrid | 8-bit | 0.756 | 0.952 | 0.974 | 0.986 | 0.842 | 0.875 | 581 of 10,570 |
-| Hybrid, report part | 8-bit | 0.737 | 0.947 | 0.971 | 0.986 | 0.829 | 0.864 | |
+| Hybrid | 8-bit | 0.756 | 0.952 | 0.974 | 0.987 | 0.842 | 0.875 | 598 of 10,570 |
+| Hybrid, report part | 8-bit | 0.736 | 0.948 | 0.971 | 0.986 | 0.828 | 0.864 | |
 
-**The totals hold.** No metric of either method moves by more than 0.0012 on all questions. Hybrid keeps recall@10 of 0.974.
+**The totals hold.** No metric of either method moves by more than 0.0009 on all questions. Hybrid keeps recall@10 of 0.974.
 
-**Single questions do not.** With 8-bit questions the right passage lands on another rank for 1,365 questions in the Dense ranking (12.9%) and for 581 questions in the Hybrid ranking (5.5%). The moves cancel out in the averages. Hybrid moves less than half as often because BM25, which is exact, holds half of every fused score.
+**Single questions do not.** With 8-bit questions the right passage lands on another rank for 1,368 questions in the Dense ranking (12.9%) and for 598 questions in the Hybrid ranking (5.7%). The moves cancel out in the averages. Hybrid moves less than half as often because BM25, which is exact, holds half of every fused score.
 
-**Two machines agree on this, closely.** The 8-bit build is the one that ranked differently from one processor to the next, so CI repeats this measurement on its x86 runner. [Its first run](https://github.com/kamalesansam/retrieval-bench/actions/runs/47638526138/job/146047271589) differed from the laptop by at most 0.0014 in any metric, and counted 1,368 moved ranks for Dense and 598 for Hybrid. The check allows 0.003 per metric and a difference of 0.5% of the questions between the two counts (`MIXED_TOLERANCE` in `src/core/reproduce.ts`). It compares counts, not rank by rank, because the file keeps no rank per question for this part.
+**Two machines agree on this, closely.** The 8-bit build is the one that ranked differently from one processor to the next, so this measurement is repeated on every machine that runs the check. The Apple-silicon laptop that first measured it counted 1,365 moved ranks for Dense and 581 for Hybrid. The x86 machine that wrote the current file counts 1,368 and 598, and so did the [first CI run](https://github.com/kamalesansam/retrieval-bench/actions/runs/47638526138/job/146047271589) on its x86 runner. No metric differed by more than 0.0014 between the laptop and x86. The check allows 0.003 per metric and a difference of 0.5% of the questions between the two counts (`MIXED_TOLERANCE` in `src/core/reproduce.ts`). It compares counts, not rank by rank, because the file keeps no rank per question for this part.
 
-**The decision.** The page will load the 23 MB build, on request, and say so on the control. The scores in the tables above stay the full-precision ones, and the page will say that its live rankings can put a passage on another rank than the eval did: for about one question in eight with Dense, and one in eighteen with Hybrid.
+**The decision.** The page will load the 23 MB build, on request, and say so on the control. The scores in the tables above stay the full-precision ones, and the page will say how often its live rankings put a passage on another rank than the eval did. The next section has that figure for the search exactly as the page will run it.
+
+## What the page will run
+
+The page needs the passage vectors too. At full precision they are 2,067 rows of 384 floats, 3.2 MB, for a search most visitors never switch on. So the page will get them at one signed byte per value, 793,728 bytes: each row is scaled so its largest value becomes 127, rounded, and brought back to length 1 when it is loaded (`src/core/pack.ts`). The scale is not stored, because the length is restored anyway.
+
+Rounding moves every vector a little, so the eval scores that case as well ([#28](https://github.com/kamalesansam/retrieval-bench/issues/28)): the 8-bit question vectors of the section above against the packed passage vectors, on all 10,570 questions. Again nothing is tuned.
+
+| Method | Vectors | Recall@1 | Recall@5 | Recall@10 | Recall@20 | MRR@10 | nDCG@10 | Ranks that moved |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Dense | 8-bit questions, packed passages | 0.626 | 0.864 | 0.919 | 0.953 | 0.728 | 0.775 | 1,382 of 10,570 |
+| Dense, report part | 8-bit questions, packed passages | 0.611 | 0.855 | 0.915 | 0.951 | 0.716 | 0.764 | |
+| Hybrid | 8-bit questions, packed passages | 0.755 | 0.952 | 0.974 | 0.987 | 0.842 | 0.875 | 585 of 10,570 |
+| Hybrid, report part | 8-bit questions, packed passages | 0.735 | 0.948 | 0.971 | 0.986 | 0.828 | 0.864 | |
+
+"Ranks that moved" is counted against the full-precision run of the same method, as above.
+
+**Packing costs almost nothing on top of the 8-bit model.** Dense moves on 1,382 questions (13.1%) where the 8-bit questions alone moved 1,368, and Hybrid on 585 questions (5.5%) against 598. No metric is further than 0.0010 from full precision. This is one packing, measured because the page will ship it. Comparing float32, int8 and binary vectors against each other is [#6](https://github.com/kamalesansam/retrieval-bench/issues/6).
+
+**What the page will say.** Its metrics table keeps the full-precision scores. Beside them it will give the two top-ten figures of this table and say how often a live ranking puts the right paragraph on another rank than the table's: 13.1% of the questions with Dense and 5.5% with Hybrid.
 
 ## Design
 
@@ -169,7 +190,7 @@ Needs Node 26, the current LTS (`nvm use` reads `.nvmrc`). Node runs the TypeScr
 
 ## What is next
 
-1. [#2](https://github.com/kamalesansam/retrieval-bench/issues/2) Dense search in the browser: the model loads only on request, with its size shown on the control. The scores are in (above); the live search is next.
+1. [#2](https://github.com/kamalesansam/retrieval-bench/issues/2) Dense search in the browser: the model loads only on request, with its size shown on the control. The scores are in (above), including the scores of the search exactly as the page will run it. The live search is next.
 2. [#3](https://github.com/kamalesansam/retrieval-bench/issues/3) Cross-encoder reranking of the top 20 with per-query latency.
 3. [#4](https://github.com/kamalesansam/retrieval-bench/issues/4) Failure analysis of the questions every method misses.
 4. [#6](https://github.com/kamalesansam/retrieval-bench/issues/6) Embedding precision study: float32, int8 and binary vectors.

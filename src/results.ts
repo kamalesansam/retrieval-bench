@@ -60,6 +60,12 @@ export interface Results {
     dense: MixedRun;
     hybrid: MixedRun;
   };
+  /**
+   * What the page will score: the same 8-bit question vectors, compared with the passage vectors
+   * packed into one byte per value (see core/pack.ts). `bytes` is the size of the packed vectors.
+   * `moved` is counted against the full-precision run, as in `mixed`.
+   */
+  packed: { dtype: string; bytes: number; dense: MixedRun; hybrid: MixedRun };
   /** BM25 with one decision undone, scored on both parts, to show what each decision was worth. */
   ablations: Array<{ id: string; label: string; tune: Summary; report: Summary }>;
   /** The test question the demo runs on load. The eval fails if its passage is not ranked first. */
