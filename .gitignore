@@ -7,3 +7,4 @@ data/vectors/
 public/data/
 *.log
 .DS_Store
+data/rerank/

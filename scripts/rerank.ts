@@ -1,0 +1,120 @@
+/**
+ * Scores Hybrid's top 20 for every question with the cross-encoder and writes the scores to
+ * data/rerank, where scripts/eval.ts reorders the rankings with them. Every question is one batch
+ * of 20 pairs, as a search would run it, and each batch is timed.
+ *
+ * Scoring all 10,570 questions takes over an hour on four cores, so the scores are kept and reused
+ * while their inputs stay the same. Every run, reused or not, scores every 50th question again: the
+ * fresh scores must match the stored ones, and their timings are this machine's latency.
+ */
+import { readFile } from "node:fs/promises";
+import { cpus } from "node:os";
+import { AutoModelForSequenceClassification, AutoTokenizer, env } from "@huggingface/transformers";
+import type { Corpus, Question } from "../src/core/corpus.ts";
+import { percentile } from "../src/core/rerank.ts";
+import { hybridCandidates } from "./candidates.ts";
+import { describeRerank, readRerank, writeRerank, type Latency } from "./rerank-store.ts";
+import { CORPUS_PATH, MODEL_CACHE, QUESTIONS_PATH, RERANK_DEPTH, RERANK_SAMPLE_EVERY, RERANKER } from "./source.ts";
+import { describeInputs, readVectors } from "./vectors.ts";
+
+env.cacheDir = MODEL_CACHE;
+
+/**
+ * How far a fresh score may be from the stored one. Scores are logits, from about -11 to 11 on this
+ * data. The same machine gives the same bits; another processor may differ in the last digits.
+ */
+const SCORE_TOLERANCE = 0.01;
+
+type Score = (question: string, passages: readonly string[]) => Promise<Float32Array>;
+
+/** Loads the tokenizer and the model, retrying the download: one dropped connection should not fail a build. */
+async function loadScorer(attempts = 4): Promise<Score> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const options = { revision: RERANKER.revision };
+      const tokenizer = await AutoTokenizer.from_pretrained(RERANKER.model, options);
+      const model = await AutoModelForSequenceClassification.from_pretrained(RERANKER.model, { ...options, dtype: RERANKER.dtype });
+      return async (question, passages) => {
+        // Pairs longer than the model's 512 tokens are cut from the passage's end.
+        const inputs = tokenizer(Array(passages.length).fill(question), { text_pair: [...passages], padding: true, truncation: true });
+        const { logits } = await model(inputs);
+        const scores = logits.data as Float32Array;
+        if (scores.length !== passages.length) throw new Error(`the model returned ${scores.length} scores for ${passages.length} pairs`);
+        return scores;
+      };
+    } catch (err) {
+      if (attempt >= attempts) throw new Error(`the reranker did not load after ${attempts} attempts: ${String(err)}`);
+      const wait = 1000 * 2 ** (attempt - 1);
+      console.warn(`reranker load attempt ${attempt} failed (${String(err)}), retrying in ${wait} ms`);
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+}
+
+const corpus = JSON.parse(await readFile(CORPUS_PATH, "utf8")) as Corpus;
+const questions = JSON.parse(await readFile(QUESTIONS_PATH, "utf8")) as Question[];
+const passageTexts = corpus.passages.map(([, text]) => text);
+const questionTexts = questions.map(([, text]) => text);
+const vectorInputs = describeInputs(passageTexts, questionTexts);
+const vectors = await readVectors(vectorInputs);
+const candidates = hybridCandidates(passageTexts, questionTexts, vectors.passages, vectors.questions, RERANK_DEPTH);
+const key = describeRerank(vectorInputs.inputs, questionTexts, candidates);
+
+const score = await loadScorer();
+const machine = (): string => {
+  const cpu = cpus();
+  return `${cpu[0]?.model.trim() ?? "unknown processor"}, ${cpu.length} threads, ${process.platform} ${process.arch}, Node ${process.version.slice(1)}`;
+};
+const summarize = (times: readonly number[]): Latency => ({
+  p50Ms: Math.round(percentile(times, 50)),
+  p95Ms: Math.round(percentile(times, 95)),
+  questions: times.length,
+  machine: machine(),
+});
+
+/** Scores the listed questions, timing each one. The first call warms the model up and is not timed. */
+async function scoreQuestions(which: readonly number[]): Promise<{ scores: Float32Array; times: number[] }> {
+  await score(questionTexts[0]!, candidates[0]!.map((doc) => passageTexts[doc]!));
+  const scores = new Float32Array(which.length * RERANK_DEPTH);
+  const times: number[] = [];
+  const started = performance.now();
+  for (const [n, i] of which.entries()) {
+    const passages = candidates[i]!.map((doc) => passageTexts[doc]!);
+    const t0 = performance.now();
+    const result = await score(questionTexts[i]!, passages);
+    times.push(performance.now() - t0);
+    scores.set(result, n * RERANK_DEPTH);
+    if ((n + 1) % 1000 === 0) console.log(`  ${n + 1} of ${which.length} questions, ${((performance.now() - started) / 1000).toFixed(0)} s`);
+  }
+  return { scores, times };
+}
+
+let stored = process.argv.includes("--force") ? null : await readRerank(key);
+if (stored) {
+  console.log(`reranker scores are up to date (${RERANKER.model}, ${key.questions} questions, inputs ${key.inputs.slice(0, 12)})`);
+} else {
+  console.log(`scoring ${questions.length} questions x ${RERANK_DEPTH} passages with ${RERANKER.model}@${RERANKER.revision.slice(0, 7)} (${RERANKER.dtype})`);
+  const started = performance.now();
+  const { scores, times } = await scoreQuestions(questions.map((_, i) => i));
+  const meta = { ...key, latency: summarize(times) };
+  await writeRerank(meta, candidates, scores);
+  stored = { meta, candidates, scores };
+  console.log(`scored every question in ${((performance.now() - started) / 1000).toFixed(0)} s: p50 ${meta.latency.p50Ms} ms, p95 ${meta.latency.p95Ms} ms per question (${meta.latency.machine})`);
+}
+
+const sample = questions.map((_, i) => i).filter((i) => i % RERANK_SAMPLE_EVERY === 0);
+const fresh = await scoreQuestions(sample);
+let furthest = 0;
+sample.forEach((i, n) => {
+  for (let j = 0; j < RERANK_DEPTH; j++) {
+    furthest = Math.max(furthest, Math.abs(fresh.scores[n * RERANK_DEPTH + j]! - stored.scores[i * RERANK_DEPTH + j]!));
+  }
+});
+const here = summarize(fresh.times);
+console.log(`latency on this machine, ${here.questions} questions: p50 ${here.p50Ms} ms, p95 ${here.p95Ms} ms per question of ${RERANK_DEPTH} pairs (${here.machine})`);
+console.log(`stored scores: p50 ${stored.meta.latency.p50Ms} ms, p95 ${stored.meta.latency.p95Ms} ms (${stored.meta.latency.machine})`);
+console.log(`largest difference between fresh and stored scores over ${sample.length} questions: ${furthest.toExponential(2)}`);
+if (furthest > SCORE_TOLERANCE) {
+  console.error(`the stored scores do not match the model (difference ${furthest} above ${SCORE_TOLERANCE}). Run \`npm run rerank -- --force\`.`);
+  process.exit(1);
+}
