@@ -1,6 +1,7 @@
 import { Bm25Index, type Hit } from "../core/bm25.ts";
 import type { Corpus, Question } from "../core/corpus.ts";
 import { explain, type Explanation } from "../core/explain.ts";
+import { reciprocalRankFusion, RRF_DEPTH, RRF_K } from "../core/fusion.ts";
 import { decodeRank, outcome } from "../core/outcomes.ts";
 import { snippetFrom } from "../core/snippet.ts";
 import { tokenize } from "../core/tokenize.ts";
@@ -8,6 +9,7 @@ import type { Results } from "../results.ts";
 import { loadCorpus, loadQuestions } from "./data.ts";
 import { byId, elapsed, int, make, quoted } from "./dom.ts";
 import { highlight } from "./highlight.ts";
+import { mountMeaning, type MethodId } from "./meaning.ts";
 import { reducedMotion } from "./motion.ts";
 
 const SHORT = 5;
@@ -15,6 +17,10 @@ const LONG = 10;
 const SLOW_MS = 8000;
 const TYPE_MS = 45;
 const DEBOUNCE_MS = 150;
+/** The language model reads a question on the page's own thread, so it is asked less often than the keyword index. */
+const MODEL_DEBOUNCE_MS = 300;
+/** How many of the question's numbers "How it works" prints. */
+const SAMPLE = 6;
 /** How long the box has to be quiet before a half-typed question is told it matches nothing. */
 const SETTLE_MS = 1000;
 /** Paragraphs tokenised per task. Small enough that a slow phone never blocks for long while the index builds. */
@@ -24,13 +30,32 @@ const SKELETON_TITLE = "Article title";
 const SKELETON_TEXT =
   "A paragraph long enough to fill two lines of this list, so that nothing moves when the real ranking takes its place here.";
 
+/** What the language model did with the question, for the methods that use it. */
+export interface MeaningReport {
+  /** The first few of the question's numbers. */
+  sample: number[];
+  dims: number;
+  /** Cosine similarity of the closest paragraph. */
+  bestScore: number;
+  /** Article title of the closest paragraph. */
+  bestTitle: string | null;
+  /** Article title of the best keyword match, or null when no paragraph has the words. */
+  keywordTitle: string | null;
+  /** Where the best paragraph of the merged list stands in each list, or 0 when it is outside the part that was merged. */
+  keywordRank: number;
+  meaningRank: number;
+}
+
 export interface SearchReport {
   query: string;
+  method: MethodId;
   explanation: Explanation;
   hitCount: number;
   elapsedMs: number;
   /** Article title of the best match, or null when nothing matched. */
   bestTitle: string | null;
+  /** Null when the ranking came from keywords alone. */
+  meaning: MeaningReport | null;
 }
 
 export interface Demo {
@@ -73,17 +98,21 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
 
   const passages = int.format(results.dataset.passages);
   const questionCount = int.format(results.dataset.questions);
-  const ranks = results.methods[0]?.ranks ?? "";
+  const WAYS: Record<MethodId, string> = { bm25: "", dense: " by meaning", hybrid: " both ways" };
 
   let corpus: Corpus | null = null;
   let index: Bm25Index | null = null;
   let byText: Map<string, Active> | null = null;
-  let missed: number[] | null = null;
+  const missed = new Map<MethodId, number[]>();
   let active: Active | null = null;
   let long = false;
   let typing: AbortController | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let settle: ReturnType<typeof setTimeout> | undefined;
+  /** Counts the searches, so a ranking that waited for the language model can tell that a newer one has started. */
+  let searches = 0;
+
+  const meaning = mountMeaning(results, () => void search());
 
   const setStatus = (...parts: Array<string | Node>) => status.replaceChildren(...parts);
 
@@ -136,14 +165,18 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
     onSearch(report);
   }
 
+  const titleOf = (doc: number | undefined): string | null => (doc === undefined ? null : (corpus?.titles[corpus.passages[doc]?.[0] ?? -1] ?? null));
+
   /**
-   * Ranks the text in the box. `fade` is for the one search the page runs by itself.
+   * Ranks the text in the box with the method in use. `fade` is for the one search the page runs by itself.
    * With `typing`, a question that matches nothing yet keeps the last ranking on screen:
    * half a word is not a mistake. The sentence comes once the box has been quiet for a second.
+   * The language model takes a moment to read a question. The last ranking stays on screen meanwhile.
    */
-  function search({ fade = false, typing = false }: { fade?: boolean; typing?: boolean } = {}): void {
+  async function search({ fade = false, typing = false }: { fade?: boolean; typing?: boolean } = {}): Promise<void> {
     clearTimeout(settle);
     if (!index || !corpus) return;
+    const current = ++searches;
     const query = input.value.trim();
     if (!active && byText) active = byText.get(query) ?? null;
     list.classList.toggle("fade-in", fade);
@@ -151,15 +184,45 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
       showNothing("Type a question.", null, true);
       return;
     }
+    const engine = meaning.engine();
+    const method = engine ? meaning.method() : "bm25";
     const explanation = explain(index, query);
-    const nothing: SearchReport = { query, explanation, hitCount: 0, elapsedMs: 0, bestTitle: null };
+    const nothing: SearchReport = { query, method, explanation, hitCount: 0, elapsedMs: 0, bestTitle: null, meaning: null };
     const started = performance.now();
-    const hits = explanation.terms.length === 0 ? [] : index.search(query, LONG);
+    const depth = method === "hybrid" ? RRF_DEPTH : LONG;
+    const keyword = explanation.terms.length === 0 ? [] : index.search(query, depth);
+    let hits = keyword;
+    let report: MeaningReport | null = null;
+    if (engine && method !== "bm25") {
+      let vector: Float32Array;
+      try {
+        vector = await engine.embed(query);
+      } catch {
+        if (current !== searches) return;
+        meaning.fail();
+        void search();
+        return;
+      }
+      if (current !== searches) return;
+      const dense = engine.index.search(vector, depth);
+      const lists = [keyword.map((h) => h.doc), dense.map((h) => h.doc)] as const;
+      hits = method === "dense" ? dense : reciprocalRankFusion(lists, RRF_K, LONG);
+      const top = hits[0]?.doc ?? -1;
+      report = {
+        sample: Array.from(vector.subarray(0, SAMPLE)),
+        dims: vector.length,
+        bestScore: dense[0]?.score ?? 0,
+        bestTitle: titleOf(dense[0]?.doc),
+        keywordTitle: titleOf(keyword[0]?.doc),
+        keywordRank: lists[0].indexOf(top) + 1,
+        meaningRank: lists[1].indexOf(top) + 1,
+      };
+    }
     const elapsedMs = performance.now() - started;
     const best = hits[0];
     if (!best) {
       if (typing) {
-        settle = setTimeout(() => search(), SETTLE_MS);
+        settle = setTimeout(() => void search(), SETTLE_MS);
         return;
       }
       if (explanation.terms.length === 0) {
@@ -178,14 +241,13 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
     more.disabled = hits.length <= SHORT;
     more.textContent = long ? "Show the top five" : "Show the top ten";
 
-    let line = `Ranked ${passages} paragraphs in ${elapsed(elapsedMs)}.`;
+    let line = `Ranked ${passages} paragraphs${WAYS[method]} in ${elapsed(elapsedMs)}.`;
     if (active) {
       const where = rank === 1 ? "came back first" : rank > 0 ? `is ranked ${rank}` : "is not in the top ten";
       line += ` Test question ${int.format(active.index + 1)}: the right paragraph ${where}.`;
     }
     setStatus(line);
-    const bestTitle = corpus.titles[corpus.passages[best.doc]?.[0] ?? -1] ?? null;
-    onSearch({ query, explanation, hitCount: hits.length, elapsedMs, bestTitle });
+    onSearch({ query, method, explanation, hitCount: hits.length, elapsedMs, bestTitle: titleOf(best.doc), meaning: report });
   }
 
   function stopTyping(): void {
@@ -199,7 +261,7 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
     active = { index: featured.index, relevant: new Set(featured.relevant) };
     if (reducedMotion()) {
       input.value = featured.question;
-      search();
+      void search();
       return;
     }
     typing = new AbortController();
@@ -210,7 +272,7 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
       if (signal.aborted) return;
     }
     typing = null;
-    search({ fade: true });
+    void search({ fade: true });
   }
 
   /** Any tap, click or key press in the search ends the typing at once and shows where it was heading. */
@@ -218,7 +280,7 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
     if (!typing) return;
     stopTyping();
     input.value = results.featured.question;
-    search();
+    void search();
   }
 
   async function start(): Promise<void> {
@@ -243,7 +305,7 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
     articles.textContent = `${corpus.titles.join(", ")}.`;
     // The visitor got there first: rank what they typed and skip the featured question.
     if (input.value.trim() || document.activeElement === input) {
-      search();
+      void search();
       return;
     }
     setStatus(`Indexed ${passages} paragraphs in ${Math.round(indexedMs)} ms.`);
@@ -290,7 +352,7 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
     active = { index: i, relevant: new Set(question[2]) };
     long = false;
     input.value = question[1];
-    search();
+    void search();
     // The pressed button left with its sentence. A keyboard user lands on the box that now holds the question.
     if (keyboard) input.focus({ preventScroll: true });
     return true;
@@ -308,21 +370,29 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
     active = null;
     long = false;
     clearTimeout(timer);
-    timer = setTimeout(() => search({ typing: true }), DEBOUNCE_MS);
+    const wait = meaning.engine() && meaning.method() !== "bm25" ? MODEL_DEBOUNCE_MS : DEBOUNCE_MS;
+    timer = setTimeout(() => void search({ typing: true }), wait);
   });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     clearTimeout(timer);
-    search();
+    void search();
   });
   more.addEventListener("click", () => {
     long = !long;
-    search();
+    void search();
   });
   sample.addEventListener("click", () => void runRandom());
   miss.addEventListener("click", () => {
-    missed ??= Array.from(ranks, (_, i) => i).filter((i) => outcome(decodeRank(ranks, i)) === "missed");
-    const pick = missed[Math.floor(Math.random() * missed.length)];
+    // One that the method in use missed in the test. The live ranking of a single question can differ from the test's.
+    const method = meaning.method();
+    let misses = missed.get(method);
+    if (!misses) {
+      const ranks = results.methods.find((m) => m.id === method)?.ranks ?? "";
+      misses = Array.from(ranks, (_, i) => i).filter((i) => outcome(decodeRank(ranks, i)) === "missed");
+      missed.set(method, misses);
+    }
+    const pick = misses[Math.floor(Math.random() * misses.length)];
     if (pick !== undefined) void runQuestion(pick);
   });
 

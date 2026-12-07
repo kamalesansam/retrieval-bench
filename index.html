@@ -55,6 +55,16 @@
                 <button class="btn-primary" type="submit">Search</button>
               </div>
             </form>
+            <div class="method-row">
+              <button class="textbtn" id="meaning-load" type="button">Load search by meaning, 28 MB</button>
+              <p class="small" id="meaning-status" role="status"></p>
+              <button class="textbtn" id="meaning-retry" type="button" hidden>Try again</button>
+              <div class="links" id="methods" role="group" aria-label="Rank by" hidden>
+                <button class="textbtn" type="button" data-method="bm25" aria-pressed="true">Keywords</button>
+                <button class="textbtn" type="button" data-method="dense" aria-pressed="false">Meaning</button>
+                <button class="textbtn" type="button" data-method="hybrid" aria-pressed="false">Both</button>
+              </div>
+            </div>
             <p id="status" class="status" role="status"></p>
             <ol id="hits" class="hits" aria-label="Ranked paragraphs"></ol>
             <div class="demo-tools">
@@ -174,6 +184,14 @@
                   Dense and Hybrid score differ by {{denseTolerance}}, while every BM25 score has to match exactly.
                 </p>
                 <p class="small">
+                  The search at the top of this page runs Dense and Hybrid on less: a {{liveModelMb}} MB build of the
+                  language model where the test used {{fullModelMb}} MB, and paragraph numbers stored in a quarter of
+                  the space. Scored that way on every test question, Dense has the right paragraph in its top ten for
+                  {{liveDenseR10}} of them and Hybrid for {{liveHybridR10}}. Single questions move: the right paragraph
+                  lands on another rank than in this table for {{liveDenseMoved}} of the questions with Dense and
+                  {{liveHybridMoved}} with Hybrid.
+                </p>
+                <p class="small">
                   Recall@k is the share of questions whose paragraph is in the top k. MRR@10 averages one over the rank
                   of that paragraph, counting zero below rank 10. With one right paragraph per question, nDCG@10 is one
                   over log<sub>2</sub>(rank + 1).
@@ -264,12 +282,65 @@
                 <p class="small">Every one of the {{passages}} paragraphs gets a score, and the highest comes first.</p>
               </li>
             </ol>
+            <ol class="steps" id="steps-dense" hidden>
+              <li>
+                <h3>Read the question</h3>
+                <p class="step-value" id="dense-question" data-quoted></p>
+              </li>
+              <li>
+                <h3>Turn it into {{denseDims}} numbers</h3>
+                <p class="step-value num" id="dense-numbers"></p>
+                <p class="small">
+                  A small language model reads the whole question and writes its meaning as {{denseDims}} numbers. Two
+                  questions that mean the same get numbers that are close, even when they share no words.
+                </p>
+              </li>
+              <li>
+                <h3>Compare it with every paragraph</h3>
+                <p class="step-value num" id="dense-closest"></p>
+                <p class="small">
+                  Each of the {{passages}} paragraphs was turned into {{denseDims}} numbers when this site was built.
+                  The score says how close two sets of numbers are. 1 is a perfect match and 0 is no relation.
+                </p>
+              </li>
+              <li>
+                <h3>Sort by closeness</h3>
+                <p class="step-value" id="dense-rank"></p>
+                <p class="small">Every one of the {{passages}} paragraphs gets a score, and the highest comes first.</p>
+              </li>
+            </ol>
+            <ol class="steps" id="steps-hybrid" hidden>
+              <li>
+                <h3>Read the question</h3>
+                <p class="step-value" id="hybrid-question" data-quoted></p>
+              </li>
+              <li>
+                <h3>Rank by keywords</h3>
+                <p class="step-value" id="hybrid-keywords"></p>
+                <p class="small">The keyword search ranks the paragraphs by the words they share with the question.</p>
+              </li>
+              <li>
+                <h3>Rank by meaning</h3>
+                <p class="step-value" id="hybrid-meaning"></p>
+                <p class="small">The language model ranks them by how close their meaning is to the question's.</p>
+              </li>
+              <li>
+                <h3>Merge the two lists by position</h3>
+                <p class="step-value num" id="hybrid-rank"></p>
+                <p class="small">
+                  A paragraph earns 1 / ({{rrfK}} + its position) from each list, and the two are added up. A paragraph
+                  near the top of both lists beats one that leads only one.
+                </p>
+              </li>
+            </ol>
             <p>
-              The method is called BM25. Newer methods have to beat it. The index is written from scratch in TypeScript,
-              with no search library.
+              The keyword method is called BM25. Its index is written from scratch in TypeScript, with no search
+              library. Search by meaning runs the all-MiniLM-L6-v2 language model in your browser.
             </p>
             <div class="links">
               <a class="textbtn" href="https://github.com/kamalesansam/retrieval-bench/blob/main/src/core/bm25.ts">Read the index code</a>
+              <a class="textbtn" href="https://github.com/kamalesansam/retrieval-bench/blob/main/src/core/dense.ts">Read the vector search code</a>
+              <a class="textbtn" href="https://github.com/kamalesansam/retrieval-bench/blob/main/src/core/fusion.ts">Read the merge code</a>
             </div>
           </div>
         </div>
@@ -288,9 +359,9 @@
                 <p>BM25, written from scratch and scored on every test question.</p>
               </li>
               <li>
-                <a href="https://github.com/kamalesansam/retrieval-bench/issues/2">Search by meaning</a>
-                <span class="state">Next</span>
-                <p>Embeddings match a question to a paragraph even when they share no words.</p>
+                <a href="https://github.com/kamalesansam/retrieval-bench/pull/28">Search by meaning</a>
+                <span class="state">Shipped</span>
+                <p>A language model matches a question to a paragraph even when they share no words. It runs in your browser.</p>
               </li>
               <li>
                 <a href="https://github.com/kamalesansam/retrieval-bench/pull/25">Both at once</a>
@@ -299,7 +370,7 @@
               </li>
               <li>
                 <a href="https://github.com/kamalesansam/retrieval-bench/issues/3">A second read</a>
-                <span class="state">Planned</span>
+                <span class="state">Next</span>
                 <p>A stronger model re-reads the top twenty and reorders them.</p>
               </li>
               <li>
@@ -327,12 +398,15 @@
       <div class="foot-inner">
         <p class="small">
           A project by Sam Kamalesan. Code under the MIT licence. Questions and paragraphs from SQuAD v1.1 by Rajpurkar
-          and others, used under CC BY-SA 4.0. The paragraph files served here carry the same licence.
+          and others, used under CC BY-SA 4.0. The paragraph files served here carry the same licence. The language model is
+          all-MiniLM-L6-v2 by the sentence-transformers project, in the ONNX conversion by Xenova, under the Apache 2.0
+          licence.
         </p>
         <div class="links">
           <a class="textbtn" href="https://github.com/kamalesansam">Sam Kamalesan on GitHub</a>
           <a class="textbtn" href="https://rajpurkar.github.io/SQuAD-explorer/">SQuAD v1.1</a>
           <a class="textbtn" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
+          <a class="textbtn" href="https://huggingface.co/Xenova/all-MiniLM-L6-v2">all-MiniLM-L6-v2</a>
         </div>
       </div>
     </footer>

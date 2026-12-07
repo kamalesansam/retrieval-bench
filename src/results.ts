@@ -61,9 +61,9 @@ export interface Results {
     hybrid: MixedRun;
   };
   /**
-   * What the page will score: the same 8-bit question vectors, compared with the passage vectors
-   * packed into one byte per value (see core/pack.ts). `bytes` is the size of the packed vectors.
-   * `moved` is counted against the full-precision run, as in `mixed`.
+   * What the page scores: the same 8-bit question vectors, compared with the passage vectors as
+   * the page downloads them, one byte per value (see core/pack.ts). `bytes` is the size of that
+   * file. `moved` is counted against the full-precision run, as in `mixed`.
    */
   packed: { dtype: string; bytes: number; dense: MixedRun; hybrid: MixedRun };
   /** BM25 with one decision undone, scored on both parts, to show what each decision was worth. */

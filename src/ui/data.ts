@@ -20,3 +20,15 @@ export function loadQuestions(): Promise<Question[]> {
   });
   return questions;
 }
+
+/**
+ * The paragraph vectors, one signed byte per value (see core/pack.ts). Fetched only with the
+ * language model. The size is checked, so a cut-off download is an error and not a wrong ranking.
+ */
+export async function loadPassageVectors(expectedBytes: number): Promise<Int8Array> {
+  const res = await fetch(`${base}data/passages.i8.bin`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const bytes = new Int8Array(await res.arrayBuffer());
+  if (bytes.byteLength !== expectedBytes) throw new Error(`the vector file has ${bytes.byteLength} bytes, expected ${expectedBytes}`);
+  return bytes;
+}

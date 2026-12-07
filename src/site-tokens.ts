@@ -36,6 +36,14 @@ export function siteTokens(results: Results): Record<string, string> {
   if ((hybrid.metrics.recall["1"] ?? 0) >= recall(1)) {
     throw new Error("The page says BM25 alone puts the right paragraph first more often than Hybrid, but the results no longer say so. Rewrite that sentence in index.html.");
   }
+  const { mixed, packed } = results;
+  const megabytes = (bytes: number): string => String(Math.round(bytes / 1e6));
+  const share = (count: number): string => percent(count / results.dataset.questions);
+  if (packed.bytes * 4 !== results.dataset.passages * dense.model.dims * Float32Array.BYTES_PER_ELEMENT) {
+    throw new Error('The page says the paragraph numbers are stored "in a quarter of the space", but the packed file is not a quarter of the float file. Rewrite that sentence in index.html.');
+  }
+  const rrfK = hybrid.params["k"];
+  if (rrfK === undefined) throw new Error("results.json has no fusion constant for Hybrid");
   const counts = countOutcomes(method.ranks);
   const overlap = compareTopTen(method.ranks, dense.ranks);
   const { question, steps } = results.featured;
@@ -73,6 +81,14 @@ export function siteTokens(results: Results): Record<string, string> {
     heldOutBm25: percent(topTen(method.heldOut)),
     heldOutDense: percent(topTen(dense.heldOut)),
     heldOutHybrid: percent(topTen(hybrid.heldOut)),
+    // The search as the page runs it: the small build of the model and the packed paragraph vectors.
+    liveModelMb: megabytes(mixed.questions.bytes),
+    fullModelMb: megabytes(mixed.passages.bytes),
+    liveDenseR10: percent(topTen(packed.dense.metrics)),
+    liveHybridR10: percent(topTen(packed.hybrid.metrics)),
+    liveDenseMoved: share(packed.dense.moved),
+    liveHybridMoved: share(packed.hybrid.moved),
+    rrfK: String(rrfK),
   };
 }
 

@@ -38,16 +38,16 @@ function results(recall5: number, denseCurve = [0.5, 0.6], hybridRecall: Record<
     split: { seed: 1, tuneArticles: 24, reportArticles: 24, tuneQuestions: 4760, reportQuestions: 5810 },
     tuning: { objective: "ndcg10", bm25: [], rrf: { depth: 100, grid: [] } },
     mixed: {
-      questions: { dtype: "q8", bytes: 1 },
-      passages: { dtype: "fp32", bytes: 4 },
+      questions: { dtype: "q8", bytes: 22_972_370 },
+      passages: { dtype: "fp32", bytes: 90_387_606 },
       dense: { metrics: part(0.9), heldOut: part(0.9), moved: 0 },
       hybrid: { metrics: part(0.9), heldOut: part(0.9), moved: 0 },
     },
     packed: {
       dtype: "int8",
       bytes: 2067 * 384,
-      dense: { metrics: part(0.9), heldOut: part(0.9), moved: 0 },
-      hybrid: { metrics: part(0.9), heldOut: part(0.9), moved: 0 },
+      dense: { metrics: part(0.9194), heldOut: part(0.9153), moved: 1382 },
+      hybrid: { metrics: part(0.9742), heldOut: part(0.9714), moved: 585 },
     },
     ablations: [],
     featured: {
@@ -98,6 +98,13 @@ describe("siteTokens", () => {
       heldOutBm25: "93.5%",
       heldOutDense: "91.6%",
       heldOutHybrid: "97.2%",
+      liveModelMb: "23",
+      fullModelMb: "90",
+      liveDenseR10: "91.9%",
+      liveHybridR10: "97.4%",
+      liveDenseMoved: "13.1%",
+      liveHybridMoved: "5.5%",
+      rrfK: "2",
     });
   });
 
@@ -127,6 +134,21 @@ describe("siteTokens and the merged ranking", () => {
 
   it("fails the build when Hybrid puts the right paragraph first as often as BM25", () => {
     expect(() => siteTokens(results(0.9102, [0.5, 0.6], { "1": 0.76, "10": 0.9743 }))).toThrow(/first more often/);
+  });
+});
+
+describe("siteTokens and the search as the page runs it", () => {
+  it("fails the build when the packed vectors stop being a quarter of the float vectors", () => {
+    const other = results(0.9102);
+    other.packed.bytes = 2067 * 384 * 2;
+    expect(() => siteTokens(other)).toThrow(/quarter of the space/);
+  });
+
+  it("needs the fusion constant the page prints", () => {
+    const other = results(0.9102);
+    const hybrid = other.methods.find((m) => m.id === "hybrid");
+    if (hybrid) hybrid.params = {};
+    expect(() => siteTokens(other)).toThrow(/fusion constant/);
   });
 });
 

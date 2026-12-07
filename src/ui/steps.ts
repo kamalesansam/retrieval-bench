@@ -1,11 +1,17 @@
-import type { SearchReport } from "./demo.ts";
+import { RRF_DEPTH } from "../core/fusion.ts";
+import type { MeaningReport, SearchReport } from "./demo.ts";
 import { percent } from "../site-tokens.ts";
 import { byId, int, make, quoted } from "./dom.ts";
+import type { MethodId } from "./meaning.ts";
+
+/** A position in one of the two merged lists, in words. Zero stands for a paragraph outside the part that was merged. */
+const place = (rank: number, by: string): string => (rank > 0 ? `number ${rank} by ${by}` : `outside the first ${RRF_DEPTH} by ${by}`);
 
 /**
  * "How it works": the four steps of the last search, with the real words and counts.
  * The build writes the same markup for the featured question (src/site-tokens.ts), so
  * the steps are on the page before this runs and the first live search moves nothing.
+ * Search by meaning and the merged search have four steps of their own, in two more lists.
  */
 export function mountSteps(): (report: SearchReport | null) => void {
   const empty = byId<HTMLParagraphElement>("steps-empty");
@@ -14,6 +20,29 @@ export function mountSteps(): (report: SearchReport | null) => void {
   const words = byId<HTMLParagraphElement>("step-words");
   const weights = byId<HTMLTableSectionElement>("step-weights");
   const rank = byId<HTMLParagraphElement>("step-rank");
+  const lists: Record<MethodId, HTMLOListElement> = {
+    bm25: steps,
+    dense: byId<HTMLOListElement>("steps-dense"),
+    hybrid: byId<HTMLOListElement>("steps-hybrid"),
+  };
+  const text = (id: string, value: string): void => {
+    byId<HTMLParagraphElement>(id).textContent = value;
+  };
+
+  function showMeaning(query: string, m: MeaningReport): void {
+    text("dense-question", query);
+    const sample = m.sample.map((value) => value.toFixed(3)).join(", ");
+    text("dense-numbers", `${sample} and ${int.format(m.dims - m.sample.length)} more`);
+    text("dense-closest", `Closest paragraph: ${m.bestScore.toFixed(2)} out of 1.`);
+    text("dense-rank", `Best match: ${m.bestTitle ?? ""}.`);
+  }
+
+  function showBoth(query: string, bestTitle: string | null, m: MeaningReport): void {
+    text("hybrid-question", query);
+    text("hybrid-keywords", m.keywordTitle === null ? "No paragraph has those words." : `Best match by keywords: ${m.keywordTitle}.`);
+    text("hybrid-meaning", `Best match by meaning: ${m.bestTitle ?? ""}.`);
+    text("hybrid-rank", `Best match: ${bestTitle ?? ""}. It is ${place(m.keywordRank, "keywords")} and ${place(m.meaningRank, "meaning")}.`);
+  }
 
   /** One row of step 3: the word, how many paragraphs have it, and a bar for its weight. */
   function weightRow(term: string, df: number, share: number): HTMLTableRowElement {
@@ -34,8 +63,13 @@ export function mountSteps(): (report: SearchReport | null) => void {
 
   return (report) => {
     empty.hidden = report !== null;
-    steps.hidden = report === null;
+    for (const [method, list] of Object.entries(lists)) list.hidden = report?.method !== method;
     if (!report) return;
+    if (report.meaning) {
+      if (report.method === "dense") showMeaning(report.query, report.meaning);
+      else showBoth(report.query, report.bestTitle, report.meaning);
+      return;
+    }
     const { explanation } = report;
     quoted(question).textContent = report.query;
     quoted(words).replaceChildren(...explanation.words.map(({ token, kept }) => make(kept ? "span" : "s", undefined, token)));
