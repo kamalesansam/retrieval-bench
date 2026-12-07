@@ -43,6 +43,12 @@ function results(recall5: number, denseCurve = [0.5, 0.6], hybridRecall: Record<
       dense: { metrics: part(0.9), heldOut: part(0.9), moved: 0 },
       hybrid: { metrics: part(0.9), heldOut: part(0.9), moved: 0 },
     },
+    packed: {
+      dtype: "int8",
+      bytes: 2067 * 384,
+      dense: { metrics: part(0.9), heldOut: part(0.9), moved: 0 },
+      hybrid: { metrics: part(0.9), heldOut: part(0.9), moved: 0 },
+    },
     ablations: [],
     featured: {
       index: 0,
