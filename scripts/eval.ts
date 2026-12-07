@@ -6,7 +6,7 @@
  * BM25 exactly, the methods that use the embedding model within the tolerance set below.
  * It also scores the questions as a browser would embed them, with the 8-bit build of the model,
  * against the same full-precision passage vectors, and then against the passage vectors packed
- * into one byte per value, the form in which a page can afford to download them.
+ * into one byte per value, the form in which the page downloads them.
  */
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { ANSERINI_PARAMS, Bm25Index, DEFAULT_PARAMS, type Bm25Params } from "../src/core/bm25.ts";
@@ -142,8 +142,9 @@ const mixed: Results["mixed"] = {
   ),
 };
 
-// What a page would score. The passage vectors are packed into one byte per value and unpacked again
-// (src/core/pack.ts), and the questions come from the 8-bit build as above. Nothing is tuned here either.
+// What the page scores. The passage vectors are packed into one byte per value and unpacked again
+// (src/core/pack.ts), exactly as scripts/pack.ts packs them into the file the page downloads, and the
+// questions come from the 8-bit build as above. Nothing is tuned here either.
 const packedBytes = pack(vectors.passages, EMBEDDER.dims);
 const packedLists = denseRuns(vectors.browserQuestions, new DenseIndex(unpack(packedBytes, EMBEDDER.dims), EMBEDDER.dims));
 const packed: Results["packed"] = {

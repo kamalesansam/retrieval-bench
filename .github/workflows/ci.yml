@@ -32,4 +32,6 @@ jobs:
         run: npm run embed
       - name: Re-run the eval and compare with results/results.json
         run: npm run eval:check
+      - name: Pack the passage vectors for the page, one byte per value
+        run: npm run pack
       - run: npm run build
