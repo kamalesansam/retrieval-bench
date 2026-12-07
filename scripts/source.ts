@@ -62,11 +62,15 @@ export const RERANKER = {
 export const RERANK_DEPTH = 20;
 
 /**
- * Every run of scripts/rerank.ts scores every 50th question again, 212 in all, even when the stored
+ * Every run of scripts/rerank.ts scores every 50th question again, 212 in all, even when the committed
  * scores are current: it checks them against the model and measures this machine's latency.
  */
 export const RERANK_SAMPLE_EVERY = 50;
 
-export const RERANK_SCORES_PATH = "data/rerank/scores.f32";
-export const RERANK_CANDIDATES_PATH = "data/rerank/candidates.u16";
-export const RERANK_META_PATH = "data/rerank/meta.json";
+/**
+ * Scoring every question takes over an hour on four cores, too long for every pull request, so the
+ * scores are committed beside results.json (1.3 MB with their candidate lists) and checked by sample.
+ */
+export const RERANK_SCORES_PATH = "results/rerank/scores.f32";
+export const RERANK_CANDIDATES_PATH = "results/rerank/candidates.u16";
+export const RERANK_META_PATH = "results/rerank/meta.json";

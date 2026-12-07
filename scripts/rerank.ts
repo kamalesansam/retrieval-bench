@@ -1,13 +1,14 @@
 /**
  * Scores Hybrid's top 20 for every question with the cross-encoder and writes the scores to
- * data/rerank, where scripts/eval.ts reorders the rankings with them. Every question is one batch
+ * results/rerank, where scripts/eval.ts reorders the rankings with them. Every question is one batch
  * of 20 pairs, as a search would run it, and each batch is timed.
  *
- * Scoring all 10,570 questions takes over an hour on four cores, so the scores are kept and reused
- * while their inputs stay the same. Every run, reused or not, scores every 50th question again: the
- * fresh scores must match the stored ones, and their timings are this machine's latency.
+ * Scoring all 10,570 questions takes over an hour on four cores, so the scores are committed and
+ * reused while their inputs stay the same. Every run, reused or not, scores every 50th question again:
+ * the fresh scores must match the committed ones, and their timings are this machine's latency.
+ * With --check (what CI runs) it never rescores everything: stale scores fail the run instead.
  */
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { cpus } from "node:os";
 import { AutoModelForSequenceClassification, AutoTokenizer, env } from "@huggingface/transformers";
 import type { Corpus, Question } from "../src/core/corpus.ts";
@@ -72,34 +73,76 @@ const summarize = (times: readonly number[]): Latency => ({
   machine: machine(),
 });
 
-/** Scores the listed questions, timing each one. The first call warms the model up and is not timed. */
-async function scoreQuestions(which: readonly number[]): Promise<{ scores: Float32Array; times: number[] }> {
+/** A full scoring run saves its progress here, so a run that is stopped can carry on where it was. */
+const PROGRESS = { dir: "data/vectors/rerank-progress", every: 250 };
+
+interface Progress {
+  inputs: string;
+  done: number;
+  times: number[];
+}
+
+async function readProgress(): Promise<{ progress: Progress; scores: Float32Array } | null> {
+  try {
+    const progress = JSON.parse(await readFile(`${PROGRESS.dir}/progress.json`, "utf8")) as Progress;
+    if (progress.inputs !== key.inputs) return null;
+    const bytes = await readFile(`${PROGRESS.dir}/scores.f32`);
+    if (bytes.byteLength !== key.questions * RERANK_DEPTH * 4) return null;
+    return { progress, scores: new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)) };
+  } catch {
+    return null;
+  }
+}
+
+async function writeProgress(done: number, times: number[], scores: Float32Array): Promise<void> {
+  await mkdir(PROGRESS.dir, { recursive: true });
+  await writeFile(`${PROGRESS.dir}/scores.f32`, new Uint8Array(scores.buffer, scores.byteOffset, scores.byteLength));
+  await writeFile(`${PROGRESS.dir}/progress.json`, JSON.stringify({ inputs: key.inputs, done, times } satisfies Progress));
+}
+
+/**
+ * Scores the listed questions, timing each one. The first call warms the model up and is not timed.
+ * With `resume`, the run starts from saved progress and saves its own as it goes.
+ */
+async function scoreQuestions(which: readonly number[], resume = false): Promise<{ scores: Float32Array; times: number[] }> {
   await score(questionTexts[0]!, candidates[0]!.map((doc) => passageTexts[doc]!));
-  const scores = new Float32Array(which.length * RERANK_DEPTH);
-  const times: number[] = [];
+  const saved = resume ? await readProgress() : null;
+  const scores = saved?.scores ?? new Float32Array(which.length * RERANK_DEPTH);
+  const times: number[] = saved ? [...saved.progress.times] : [];
+  if (saved) console.log(`  carrying on from question ${saved.progress.done}`);
   const started = performance.now();
-  for (const [n, i] of which.entries()) {
+  for (let n = times.length; n < which.length; n++) {
+    const i = which[n]!;
     const passages = candidates[i]!.map((doc) => passageTexts[doc]!);
     const t0 = performance.now();
     const result = await score(questionTexts[i]!, passages);
     times.push(performance.now() - t0);
     scores.set(result, n * RERANK_DEPTH);
-    if ((n + 1) % 1000 === 0) console.log(`  ${n + 1} of ${which.length} questions, ${((performance.now() - started) / 1000).toFixed(0)} s`);
+    if (resume && (n + 1) % PROGRESS.every === 0) await writeProgress(n + 1, times, scores);
+    if ((n + 1) % 1000 === 0) console.log(`  ${n + 1} of ${which.length} questions, ${((performance.now() - started) / 1000).toFixed(0)} s in this run`);
   }
   return { scores, times };
 }
 
 let stored = process.argv.includes("--force") ? null : await readRerank(key);
+if (!stored && process.argv.includes("--check")) {
+  console.error("results/rerank is missing or was made from other rankings or another model. Run `npm run rerank` and commit the result.");
+  process.exit(1);
+}
 if (stored) {
   console.log(`reranker scores are up to date (${RERANKER.model}, ${key.questions} questions, inputs ${key.inputs.slice(0, 12)})`);
 } else {
   console.log(`scoring ${questions.length} questions x ${RERANK_DEPTH} passages with ${RERANKER.model}@${RERANKER.revision.slice(0, 7)} (${RERANKER.dtype})`);
   const started = performance.now();
-  const { scores, times } = await scoreQuestions(questions.map((_, i) => i));
+  const { scores, times } = await scoreQuestions(
+    questions.map((_, i) => i),
+    true,
+  );
   const meta = { ...key, latency: summarize(times) };
   await writeRerank(meta, candidates, scores);
+  await rm(PROGRESS.dir, { recursive: true, force: true });
   stored = { meta, candidates, scores };
-  console.log(`scored every question in ${((performance.now() - started) / 1000).toFixed(0)} s: p50 ${meta.latency.p50Ms} ms, p95 ${meta.latency.p95Ms} ms per question (${meta.latency.machine})`);
+  console.log(`scored the rest in ${((performance.now() - started) / 1000).toFixed(0)} s: p50 ${meta.latency.p50Ms} ms, p95 ${meta.latency.p95Ms} ms per question (${meta.latency.machine})`);
 }
 
 const sample = questions.map((_, i) => i).filter((i) => i % RERANK_SAMPLE_EVERY === 0);
