@@ -12,7 +12,7 @@ At rest, one new row sits in the search, between the search box and the status l
 
 On tap:
 
-- The button gives way to one line of text in the same row: "Loading the language model, 43%." The number counts up. When the files are in: "Starting the language model."
+- The button gives way to one line of text in the same row: "Loading the language model, 43%." The number counts up over everything the press downloads, so it never stands still for long. If eight seconds pass with no progress: "Still loading. A slow connection can take a while.", and the percentage returns with the next byte. When the files are in: "Starting the language model."
 - When the model is ready, the row becomes a switch of three text buttons: "Keywords", "Meaning", "Both". "Meaning" is underlined, which marks it as the one in use, and the question in the box is ranked again by meaning. The status line says "Ranked 2,067 paragraphs by meaning in N ms."
 - A tap on another button of the switch ranks the same question that way. "Both" says "Ranked 2,067 paragraphs both ways in N ms."
 - Everything the search did before works in every mode: typing ranks as you type, a test question marks its right paragraph, "Show the top ten" lists ten rows. "Show one it misses" picks a question that the method in use missed in the test.
@@ -31,7 +31,7 @@ Numbers in braces come from `results/results.json` at build time.
 **The row.**
 
 - At rest, a text button: "Load search by meaning, 28 MB".
-- Loading: "Loading the language model, N%." N is the share of the model file that has arrived. Then "Starting the language model."
+- Loading: "Loading the language model, N%." N is the share of all the bytes the press downloads that have arrived: the model's weights, the runtime and the paragraph vectors. After eight seconds with no progress: "Still loading. A slow connection can take a while." Then "Starting the language model." for the moment the model is handed to the runtime.
 - Ready, a group named "Rank by" for screen readers, with three text buttons: "Keywords", "Meaning", "Both". The one in use is underlined and carries `aria-pressed="true"`.
 - Failed: "The language model did not load." with the text button "Try again" beside it.
 - In a browser without WebAssembly: "This browser cannot run the language model. Keyword search still works."
@@ -46,7 +46,7 @@ Numbers in braces come from `results/results.json` at build time.
 
 The sentences "Every word in that question is too common to search on. Add a name, a place or a date." and "No paragraph has those words." belong to Keywords. Meaning ranks any text, and so does Both: with no keyword match its ranking is the meaning ranking.
 
-**How it works.** The headline and the sentence under it stay. The four steps change with the method in use. For Keywords they are the four steps of the pitch page spec.
+**How it works.** The headline and the sentence under it stay. Under that sentence one line says which search the steps below show, because the switch that chooses it is a screen above: "These steps show the keyword search.", "These steps show search by meaning." or "These steps show the two rankings merged." The build writes the first of the three, since the page opens on the keyword search. The four steps change with the method in use. For Keywords they are the four steps of the pitch page spec.
 
 For Meaning:
 
@@ -58,15 +58,15 @@ For Meaning:
 For Both:
 
 1. "Read the question", then the question.
-2. "Rank by keywords", then "Best match by keywords: (article title)." or, with no match, "No paragraph has those words." "The keyword search ranks the paragraphs by the words they share with the question."
+2. "Rank by keywords", then "Best match by keywords: (article title)." With no match: "No paragraph has those words." With no word left to search on: "Every word in that question is too common to search on.", the sentence Keywords gives the same question. "The keyword search ranks the paragraphs by the words they share with the question."
 3. "Rank by meaning", then "Best match by meaning: (article title)." "The language model ranks them by how close their meaning is to the question's."
-4. "Merge the two lists by position", then "Best match: (article title). It is number N by keywords and number N by meaning." When the paragraph is outside the first {rrfDepth} of a list, that half reads "outside the first {rrfDepth} by keywords" or "outside the first {rrfDepth} by meaning". "A paragraph earns 1 / ({rrfK} + its position) from each list, and the two are added up. A paragraph near the top of both lists beats one that leads only one."
+4. "Merge the two lists by position", then "Best match: (article title). It is number N by keywords and number N by meaning." When the paragraph is outside the first {rrfDepth} of a list, that half reads "outside the first {rrfDepth} by keywords" or "outside the first {rrfDepth} by meaning". When every word was too common there is no keyword list at all, so the line reads "Best match: (article title). It is number N by meaning. There was no keyword ranking to merge." "A paragraph earns 1 / ({rrfK} + its position) from each list, and the two are added up. A paragraph near the top of both lists beats one that leads only one."
 
 Under the steps, in place of the old closing paragraph: "The keyword method is called BM25. Its index is written from scratch in TypeScript, with no search library. Search by meaning runs the all-MiniLM-L6-v2 language model in your browser." Links: "Read the index code", "Read the vector search code", "Read the merge code".
 
 **Proof, inside the metrics disclosure,** a new paragraph after the one on the processor: "The search at the top of this page runs Dense and Hybrid on less: a {liveModelMb} MB build of the language model where the test used {fullModelMb} MB, and paragraph numbers stored in a quarter of the space. Scored that way on every test question, Dense has the right paragraph in its top ten for {liveDenseR10} of them and Hybrid for {liveHybridR10}. Single questions move: the right paragraph lands on another rank than in this table for {liveDenseMoved} of the questions with Dense and {liveHybridMoved} with Hybrid."
 
-**What is next.** Row 2 reads "Search by meaning", Shipped, and links to the pull request. Its line: "A language model matches a question to a paragraph even when they share no words. It runs in your browser."
+**What is next.** Row 2 reads "Search by meaning", Shipped. Its line: "A language model matches a question to a paragraph even when they share no words. It runs in your browser." It links its issue until this change has a pull request number, then that pull request.
 
 **Footer.** One sentence more: "The language model is all-MiniLM-L6-v2 by the sentence-transformers project, in the ONNX conversion by Xenova, under the Apache 2.0 licence." One link control more: "all-MiniLM-L6-v2".
 
@@ -80,13 +80,13 @@ Inputs, all fetched only after the tap on "Load search by meaning":
 
 | File | From | Bytes over the wire |
 | --- | --- | --- |
-| `onnx/model_quantized.onnx`, the 8-bit build | huggingface.co, at the revision pinned in `scripts/source.ts` | 22,973,099 |
-| `tokenizer.json`, `tokenizer_config.json`, `config.json` | the same | 207,353 |
+| `onnx/model_quantized.onnx`, the 8-bit build | huggingface.co, at the revision pinned in `scripts/source.ts` | 22,973,870 |
+| `tokenizer.json`, `tokenizer_config.json`, `config.json` | the same | 206,561 |
 | ONNX Runtime's WebAssembly build and its loader | this site | 3,717,249 gzipped (14.3 MB unpacked) |
 | `data/passages.i8.bin`, the paragraph vectors at one byte per value | this site | 794,012 |
-| The script that runs the model | this site | 156,353 gzipped |
+| Transformers.js and the code that calls it | this site | 156,661 gzipped |
 
-Together 27,848,045 bytes, measured in Chromium against the local build on 2026-12-07 with response headers counted: 28 MB, the figure on the button. The browser keeps the model and the runtime in its cache, so a second visit loads them from there.
+Together 27,848,353 bytes in 14 requests, measured in Chromium against the local build on 2026-12-07 with response headers counted: 28 MB, the figure on the button. The browser keeps the model and the runtime in its cache, so a second visit loads them from there.
 
 The paragraph vectors are the ones the eval scores. CI embeds the paragraphs at full precision, `scripts/pack.ts` packs them to one byte per value, and `scripts/eval.ts` packs them the same way and scores all {questions} questions against them with 8-bit question vectors (`results.packed`). The build fails if the file's size is not the size the eval recorded.
 
@@ -94,13 +94,13 @@ The paragraph vectors are the ones the eval scores. CI embeds the paragraphs at 
 | --- | --- |
 | Empty | "Type a question." with "Try a test question" beside it, in every mode. |
 | Loading | The row says what is loading and how far it is. The search keeps working with keywords meanwhile. While the model reads a question the last ranking stays on screen. |
-| Error | "The language model did not load." with "Try again". The question stays in the box, and the keyword ranking stays on screen. |
+| Error | "The language model did not load." with "Try again". The question stays in the box, and the keyword ranking stays on screen. The parts that did not fail are still downloading, and nothing they report is allowed over that sentence. A press on "Try again" starts the whole load again and can succeed. |
 | Offline | Once the model is loaded, all three modes work without a network. Before that the load fails with the error line. |
-| Slow network | The percentage shows that the download is alive. There is no silent wait. |
+| Slow network | The percentage shows that the download is alive. No sentence stands still for more than eight seconds: after that the row says the connection is slow, which also covers a host that takes the request and never answers. |
 | No results | Meaning and Both rank any text. Keywords keeps its two sentences. |
 | Permission denied | Does not apply: the page asks for no permission. |
 | Validation | Does not apply: any text is a valid question. |
-| Success | The switch appears with "Meaning" in use and the ranking changes. After a keyboard press, focus moves to "Meaning". |
+| Success | The switch appears with "Meaning" in use and the ranking changes. A keyboard press put focus on the row, where the space bar still scrolls; focus moves on to "Meaning" if it is still on the row and the row is on screen. |
 
 ## Budget
 
@@ -111,11 +111,11 @@ First view: no new request. The script of the first view grows by at most 3 KB g
 1. No breach of rules 1 to 45, and no new colour, family or weight. (A1, A2, A3)
 2. Before the tap, the page requests nothing from huggingface.co, no `.wasm` file and no vector file. (C1)
 3. The figure on the button is the measured transfer of everything the tap downloads, rounded to whole megabytes. (A4)
-4. The row is 44 px tall in every state at 360, 390, 768 and 1280 px, and the status line and the list do not move when the state changes. (D3)
+4. The row is 44 px tall in every state at 360, 390, 768 and 1280 px, and the status line and the list do not move when the state changes. No sentence in the row stands still for more than eight seconds while a load runs. (D3)
 5. With the model ready, each of the three buttons ranks the question in the box, marks itself as in use, and the right paragraph of a test question is marked in each mode. (A5)
-6. The steps under "How it works" name the method in use and show real values from the last search. (A5)
+6. The band "How it works" names the method the steps belong to, and the steps show real values from the last search. (A5)
 7. Every state in the table can be reached and reads as written. (D3)
-8. Keyboard only: the load button, the three switch buttons and "Try again" are reachable, show the focus ring, and focus is never lost to the page after a press. (E3)
+8. Keyboard only: the load button, the three switch buttons and "Try again" are reachable, show the focus ring, and focus is never lost to the page after a press, in any state and at any point of the load. (E3)
 9. At 360 px there is no sideways scroll in any state, and every control is at least 44 by 44 px. (B2)
 10. Every number in the new paragraph of the proof equals `results/results.json`. (A4)
 
@@ -129,9 +129,10 @@ Reranking (issue 3). Running the model in a worker. WebGPU. Showing the three ra
 - The first tap selects Meaning, since that is what the button offered.
 - The model's files come from huggingface.co at a pinned revision, which is what the eval downloads. The runtime and the vectors come from this site.
 - The plain WebAssembly build of the runtime is used, not the default one with WebGPU support: it is half the size, and a question of a dozen words needs no graphics card.
-- The model runs on the page's main thread. One question takes tens of milliseconds, so the page waits 300 ms after the last key press before it asks the model, where keywords wait 150 ms.
+- The model runs on the page's main thread. One question takes tens of milliseconds, so it runs at most once every 300 ms while the visitor types, where keywords wait 150 ms for a pause. Running at most that often, in place of waiting for a pause, keeps the list answering through a slowly typed question.
 - The figure on the button is typed by hand from the measured transfer, like the two file sizes already on the page.
-- The percentage counts the model file alone. It is nine tenths of the download and the only part whose progress the library reports.
+- The percentage counts every byte the press downloads, so no part of the load is silent. The weights are the largest part, at 82 percent of the bytes, but the runtime is 3.7 MB and took 19 seconds of its own on a slow line when it was left uncounted.
+- The page downloads the runtime's two files itself and hands the runtime their bytes. The library would fetch them, but only once the weights are in, which left the longest silent moment of the load at its end. A download the page makes itself can also be tried again: a start the runtime has already failed cannot be.
 - The proof stays as it is: the headline figures, the field and the recall ladder are the keyword method's.
 
 ## Owner decisions and exceptions

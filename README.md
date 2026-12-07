@@ -163,17 +163,17 @@ Rounding moves every vector a little, so the eval scores that case as well ([#28
 
 **What the page says.** Its metrics table keeps the full-precision scores. A paragraph under it gives the two top-ten figures of this table and says how often a live ranking puts the right paragraph on another rank than the table's: 13.1% of the questions with Dense and 5.5% with Hybrid.
 
-**What the button downloads.** 27,848,045 bytes, measured in Chromium against a local build on 2026-12-07 with response headers counted, so the button says 28 MB.
+**What the button downloads.** 27,848,353 bytes in 14 requests, measured in Chromium against a local build on 2026-12-07 with response headers counted, so the button says 28 MB.
 
 | Part | From | Bytes |
 | --- | --- | --- |
-| Model weights, 8-bit build | huggingface.co, at the pinned revision | 22,973,099 |
-| Tokenizer and model configuration | the same | 207,353 |
-| ONNX Runtime, WebAssembly build | the demo's own site | 3,717,249 gzipped |
+| Model weights, 8-bit build | huggingface.co, at the pinned revision | 22,973,870 |
+| Tokenizer and model configuration | the same | 206,561 |
+| ONNX Runtime, WebAssembly build and its loader | the demo's own site | 3,717,249 gzipped |
 | Passage vectors, one byte per value | the demo's own site | 794,012 |
-| Transformers.js and the code that calls it | the demo's own site | 156,353 gzipped |
+| Transformers.js and the code that calls it | the demo's own site | 156,661 gzipped |
 
-The runtime is the plain WebAssembly build. The library's default is a build with WebGPU support that is almost twice the size, and one short question does not need a graphics card. The model runs on the page's main thread: one question takes tens of milliseconds on a laptop.
+The runtime is the plain WebAssembly build. The library's default is a build with WebGPU support that is almost twice the size, and one short question does not need a graphics card. The page downloads both runtime files itself and hands the runtime their bytes, so a failed download can be tried again and the progress count covers them. The model runs on the page's main thread: one question takes tens of milliseconds on a laptop.
 
 ## Design
 
