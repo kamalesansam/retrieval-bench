@@ -18,7 +18,7 @@ A RAG answer can only be as good as the passages handed to the model. Retrieval 
 - Merges the two rankings with reciprocal rank fusion, which uses only the position of a passage in each list.
 - Picks every setting on one half of the articles and reports each method again on the other half alone.
 - Scores every question, for each method, with recall@1, 5, 10 and 20, MRR@10 and nDCG@10.
-- Runs the BM25 index in the browser. The page runs one test question by itself, draws where each of the 10,570 questions landed, and explains every search step by step with the real word counts.
+- Runs all three in the browser. The BM25 index is there from the start: the page runs one test question by itself, draws where each of the 10,570 questions landed, and explains every search step by step with the real word counts. Dense and hybrid search load on request: the visitor's question is embedded in the page by an 8-bit build of the same model, and a switch ranks it by keywords, by meaning or by both.
 
 ## Results
 
@@ -102,7 +102,7 @@ flowchart LR
 - **One code path.** The eval and the demo import the same `src/core` modules, so the browser ranks exactly as the reported numbers were measured.
 - **Why Transformers.js.** It runs the same ONNX model in Node for the eval and in the browser for the demo, so the project stays in one language with no Python service to host.
 - **Numbers in the page.** The build fills the figures in the HTML from `results/results.json` and fails if a claim written in words stops being true (`src/site-tokens.ts`).
-- **Budget.** The demo ships about 19 KB of script and about 70 KB of fonts (gzipped where it applies) and loads the 580 KB passage file once. The 260 KB question file loads only when you ask for a test question.
+- **Budget.** The demo ships about 22 KB of script and about 70 KB of fonts (gzipped where it applies) and loads the 580 KB passage file once. The 260 KB question file loads only when you ask for a test question, and the language model with everything it needs (28 MB, see "What the page runs") only when you press the button that names that size.
 
 ## Reproducing the dense numbers
 
@@ -125,7 +125,7 @@ What this means for the browser search: a 90 MB download is heavy for a web page
 
 ## What a browser can load
 
-The live search will embed the visitor's question in the page ([#2](https://github.com/kamalesansam/retrieval-bench/issues/2)). The passage vectors do not need the visitor's machine: they are built once, at full precision. So only the question has to come from a model small enough to download, and the eval measures exactly that case. All 10,570 questions are embedded a second time with the 8-bit build (23 MB against 90 MB) and compared with the same full-precision passage vectors. BM25 and the fusion constant are untouched, and nothing is tuned.
+The live search embeds the visitor's question in the page ([#2](https://github.com/kamalesansam/retrieval-bench/issues/2)). The passage vectors do not need the visitor's machine: they are built once, at full precision. So only the question has to come from a model small enough to download, and the eval measures exactly that case. All 10,570 questions are embedded a second time with the 8-bit build (23 MB against 90 MB) and compared with the same full-precision passage vectors. BM25 and the fusion constant are untouched, and nothing is tuned.
 
 | Method | Question vectors | Recall@1 | Recall@5 | Recall@10 | Recall@20 | MRR@10 | nDCG@10 | Ranks that moved |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -142,13 +142,13 @@ The live search will embed the visitor's question in the page ([#2](https://gith
 
 **Two machines agree on this, closely.** The 8-bit build is the one that ranked differently from one processor to the next, so this measurement is repeated on every machine that runs the check. The Apple-silicon laptop that first measured it counted 1,365 moved ranks for Dense and 581 for Hybrid. The x86 machine that wrote the current file counts 1,368 and 598, and so did the [first CI run](https://github.com/kamalesansam/retrieval-bench/actions/runs/47638526138/job/146047271589) on its x86 runner. No metric differed by more than 0.0014 between the laptop and x86. The check allows 0.003 per metric and a difference of 0.5% of the questions between the two counts (`MIXED_TOLERANCE` in `src/core/reproduce.ts`). It compares counts, not rank by rank, because the file keeps no rank per question for this part.
 
-**The decision.** The page will load the 23 MB build, on request, and say so on the control. The scores in the tables above stay the full-precision ones, and the page will say how often its live rankings put a passage on another rank than the eval did. The next section has that figure for the search exactly as the page will run it.
+**The decision.** The page loads the 23 MB build, on request, and says the size of the whole download on the control. The scores in the tables above stay the full-precision ones, and the page says how often its live rankings put a passage on another rank than the eval did. The next section has that figure for the search exactly as the page runs it.
 
-## What the page will run
+## What the page runs
 
-The page needs the passage vectors too. At full precision they are 2,067 rows of 384 floats, 3.2 MB, for a search most visitors never switch on. So the page will get them at one signed byte per value, 793,728 bytes: each row is scaled so its largest value becomes 127, rounded, and brought back to length 1 when it is loaded (`src/core/pack.ts`). The scale is not stored, because the length is restored anyway.
+The page needs the passage vectors too. At full precision they are 2,067 rows of 384 floats, 3.2 MB, for a search most visitors never switch on. So the page gets them at one signed byte per value, 793,728 bytes: each row is scaled so its largest value becomes 127, rounded, and brought back to length 1 when the page loads it (`src/core/pack.ts`). The scale is not stored, because the length is restored anyway.
 
-Rounding moves every vector a little, so the eval scores that case as well ([#28](https://github.com/kamalesansam/retrieval-bench/issues/28)): the 8-bit question vectors of the section above against the packed passage vectors, on all 10,570 questions. Again nothing is tuned.
+Rounding moves every vector a little, so the eval scores that case as well ([#28](https://github.com/kamalesansam/retrieval-bench/issues/28)): the 8-bit question vectors of the section above against the packed passage vectors, on all 10,570 questions. Again nothing is tuned. `scripts/pack.ts` writes the file the page downloads from the same vectors with the same function, and the build stops if the file's size is not the one the eval recorded.
 
 | Method | Vectors | Recall@1 | Recall@5 | Recall@10 | Recall@20 | MRR@10 | nDCG@10 | Ranks that moved |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -159,13 +159,25 @@ Rounding moves every vector a little, so the eval scores that case as well ([#28
 
 "Ranks that moved" is counted against the full-precision run of the same method, as above.
 
-**Packing costs almost nothing on top of the 8-bit model.** Dense moves on 1,382 questions (13.1%) where the 8-bit questions alone moved 1,368, and Hybrid on 585 questions (5.5%) against 598. No metric is further than 0.0010 from full precision. This is one packing, measured because the page will ship it. Comparing float32, int8 and binary vectors against each other is [#6](https://github.com/kamalesansam/retrieval-bench/issues/6).
+**Packing costs almost nothing on top of the 8-bit model.** Dense moves on 1,382 questions (13.1%) where the 8-bit questions alone moved 1,368, and Hybrid on 585 questions (5.5%) against 598. No metric is further than 0.0010 from full precision. This is one packing, measured because the page ships it. Comparing float32, int8 and binary vectors against each other is [#6](https://github.com/kamalesansam/retrieval-bench/issues/6).
 
-**What the page will say.** Its metrics table keeps the full-precision scores. Beside them it will give the two top-ten figures of this table and say how often a live ranking puts the right paragraph on another rank than the table's: 13.1% of the questions with Dense and 5.5% with Hybrid.
+**What the page says.** Its metrics table keeps the full-precision scores. A paragraph under it gives the two top-ten figures of this table and says how often a live ranking puts the right paragraph on another rank than the table's: 13.1% of the questions with Dense and 5.5% with Hybrid.
+
+**What the button downloads.** 27,848,045 bytes, measured in Chromium against a local build on 2026-12-07 with response headers counted, so the button says 28 MB.
+
+| Part | From | Bytes |
+| --- | --- | --- |
+| Model weights, 8-bit build | huggingface.co, at the pinned revision | 22,973,099 |
+| Tokenizer and model configuration | the same | 207,353 |
+| ONNX Runtime, WebAssembly build | the demo's own site | 3,717,249 gzipped |
+| Passage vectors, one byte per value | the demo's own site | 794,012 |
+| Transformers.js and the code that calls it | the demo's own site | 156,353 gzipped |
+
+The runtime is the plain WebAssembly build. The library's default is a build with WebGPU support that is almost twice the size, and one short question does not need a graphics card. The model runs on the page's main thread: one question takes tens of milliseconds on a laptop.
 
 ## Design
 
-The demo follows [`DESIGN.md`](DESIGN.md): two neutrals and one accent, two type families, one spacing scale, a short list of things that move. The page was built from a written spec, [`docs/specs/pitch-page.md`](docs/specs/pitch-page.md), and graded by a separate review, [`docs/specs/pitch-page.review.md`](docs/specs/pitch-page.review.md).
+The demo follows [`DESIGN.md`](DESIGN.md): two neutrals and one accent, two type families, one spacing scale, a short list of things that move. The page was built from a written spec, [`docs/specs/pitch-page.md`](docs/specs/pitch-page.md), and graded by a separate review, [`docs/specs/pitch-page.review.md`](docs/specs/pitch-page.review.md). Search by meaning in the browser has its own spec and review: [`docs/specs/meaning-search.md`](docs/specs/meaning-search.md) and [`docs/specs/meaning-search.review.md`](docs/specs/meaning-search.review.md).
 
 ## Run it locally
 
@@ -174,6 +186,7 @@ npm ci
 npm test            # unit tests for the tokeniser, BM25, the vector search, the fusion, the split, the metrics and the corpus builder
 npm run data        # download SQuAD dev, check SHA-256, write public/data
 npm run embed       # download the pinned model (90 MB) and embed every passage and question into data/vectors
+npm run pack        # pack the passage vectors to one byte per value for the page, into public/data
 npm run eval        # tune on one half, score all questions with every method, write results/results.json
 npm run eval:check  # what CI runs: fail if results.json does not reproduce
 npm run dev         # the demo at http://localhost:5173/retrieval-bench/
@@ -190,7 +203,6 @@ Needs Node 26, the current LTS (`nvm use` reads `.nvmrc`). Node runs the TypeScr
 
 ## What is next
 
-1. [#2](https://github.com/kamalesansam/retrieval-bench/issues/2) Dense search in the browser: the model loads only on request, with its size shown on the control. The scores are in (above), including the scores of the search exactly as the page will run it. The live search is next.
-2. [#3](https://github.com/kamalesansam/retrieval-bench/issues/3) Cross-encoder reranking of the top 20 with per-query latency.
-3. [#4](https://github.com/kamalesansam/retrieval-bench/issues/4) Failure analysis of the questions every method misses.
-4. [#6](https://github.com/kamalesansam/retrieval-bench/issues/6) Embedding precision study: float32, int8 and binary vectors.
+1. [#3](https://github.com/kamalesansam/retrieval-bench/issues/3) Cross-encoder reranking of the top 20 with per-query latency.
+2. [#4](https://github.com/kamalesansam/retrieval-bench/issues/4) Failure analysis of the questions every method misses.
+3. [#6](https://github.com/kamalesansam/retrieval-bench/issues/6) Embedding precision study: float32, int8 and binary vectors.
