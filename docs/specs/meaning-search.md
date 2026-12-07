@@ -12,7 +12,7 @@ At rest, one new row sits in the search, between the search box and the status l
 
 On tap:
 
-- The button gives way to one line of text in the same row: "Loading the language model, 43%." The number counts up over everything the press downloads, so it never stands still for long. If eight seconds pass with no progress: "Still loading. A slow connection can take a while.", and the percentage returns with the next byte. When the files are in: "Starting the language model."
+- The button gives way to one line of text in the same row: "Loading the language model, 43%." The number is the share of the download that has arrived. It climbs from the press to the last byte and never steps back. If eight seconds pass without a byte: "Still loading. A slow connection can take a while.", and the percentage returns with the next byte. When the files are in, for the moment the model takes to start: "Starting the language model."
 - When the model is ready, the row becomes a switch of three text buttons: "Keywords", "Meaning", "Both". "Meaning" is underlined, which marks it as the one in use, and the question in the box is ranked again by meaning. The status line says "Ranked 2,067 paragraphs by meaning in N ms."
 - A tap on another button of the switch ranks the same question that way. "Both" says "Ranked 2,067 paragraphs both ways in N ms."
 - Everything the search did before works in every mode: typing ranks as you type, a test question marks its right paragraph, "Show the top ten" lists ten rows. "Show one it misses" picks a question that the method in use missed in the test.
@@ -31,7 +31,7 @@ Numbers in braces come from `results/results.json` at build time.
 **The row.**
 
 - At rest, a text button: "Load search by meaning, 28 MB".
-- Loading: "Loading the language model, N%." N is the share of all the bytes the press downloads that have arrived: the model's weights, the runtime and the paragraph vectors. After eight seconds with no progress: "Still loading. A slow connection can take a while." Then "Starting the language model." for the moment the model is handed to the runtime.
+- Loading: "Loading the language model, N%." N is the share of the download that has arrived, with the model's weights, the runtime and the paragraph vectors each counted at the size it has on the wire. All three sizes are known before the first byte, so N never has to be taken back, and the figure on screen never falls. After eight seconds without a byte: "Still loading. A slow connection can take a while." When every byte is in: "Starting the language model.", which stays on screen until the model has started.
 - Ready, a group named "Rank by" for screen readers, with three text buttons: "Keywords", "Meaning", "Both". The one in use is underlined and carries `aria-pressed="true"`.
 - Failed: "The language model did not load." with the text button "Try again" beside it.
 - In a browser without WebAssembly: "This browser cannot run the language model. Keyword search still works."
@@ -84,9 +84,9 @@ Inputs, all fetched only after the tap on "Load search by meaning":
 | `tokenizer.json`, `tokenizer_config.json`, `config.json` | the same | 206,561 |
 | ONNX Runtime's WebAssembly build and its loader | this site | 3,717,249 gzipped (14.3 MB unpacked) |
 | `data/passages.i8.bin`, the paragraph vectors at one byte per value | this site | 794,012 |
-| Transformers.js and the code that calls it | this site | 156,661 gzipped |
+| Transformers.js and the code that calls it | this site | 157,407 gzipped |
 
-Together 27,848,353 bytes in 14 requests, measured in Chromium against the local build on 2026-12-07 with response headers counted: 28 MB, the figure on the button. The browser keeps the model and the runtime in its cache, so a second visit loads them from there.
+Together 27,849,099 bytes in the 14 requests that deliver a file, measured in Chromium against the local build on 2026-12-07 with response headers counted: 28 MB, the figure on the button. The browser keeps the model in its cache, so a second visit loads it from there.
 
 The paragraph vectors are the ones the eval scores. CI embeds the paragraphs at full precision, `scripts/pack.ts` packs them to one byte per value, and `scripts/eval.ts` packs them the same way and scores all {questions} questions against them with 8-bit question vectors (`results.packed`). The build fails if the file's size is not the size the eval recorded.
 
@@ -131,7 +131,8 @@ Reranking (issue 3). Running the model in a worker. WebGPU. Showing the three ra
 - The plain WebAssembly build of the runtime is used, not the default one with WebGPU support: it is half the size, and a question of a dozen words needs no graphics card.
 - The model runs on the page's main thread. One question takes tens of milliseconds, so it runs at most once every 300 ms while the visitor types, where keywords wait 150 ms for a pause. Running at most that often, in place of waiting for a pause, keeps the list answering through a slowly typed question.
 - The figure on the button is typed by hand from the measured transfer, like the two file sizes already on the page.
-- The percentage counts every byte the press downloads, so no part of the load is silent. The weights are the largest part, at 82 percent of the bytes, but the runtime is 3.7 MB and took 19 seconds of its own on a slow line when it was left uncounted.
+- The percentage counts the three large parts, the weights, the runtime and the vectors, each at the size it has on the wire. Together they are 98.7 percent of the download, so the figure stays within a few points of the bytes that have arrived. The weights alone are 82 percent, but the runtime is 3.7 MB and took 19 seconds of its own on a slow line when it was left uncounted. The build writes the runtime's size into the page, unpacked and gzipped, and the weights' and the vectors' sizes come from `results/results.json`, so every total is known at the press. If the server says it sends the runtime at another size, for example unpacked, the page counts that size.
+- The code that loads the model is loaded on the press as well (`src/ui/engine.ts`), together with the vector search, so the first view's script carries only the row and its sentences.
 - The page downloads the runtime's two files itself and hands the runtime their bytes. The library would fetch them, but only once the weights are in, which left the longest silent moment of the load at its end. A download the page makes itself can also be tried again: a start the runtime has already failed cannot be.
 - The proof stays as it is: the headline figures, the field and the recall ladder are the keyword method's.
 

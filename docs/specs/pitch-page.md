@@ -106,7 +106,7 @@ Inputs: `public/data/corpus.json` (580 KB over the wire, on load), `public/data/
 
 ## Budget
 
-JS 25 KB gzipped on first view (22 KB since issue 2, which added the method switch, the steps of two more methods and the scores of the search as the page runs it). The language model and everything it needs load only on request, 28 MB (`docs/specs/meaning-search.md`). CSS 8 KB gzipped. Fonts 71 KB (70,236 bytes in three files; the serif headline face is 7 KB heavier than the condensed one it replaced). No hero image. First view under 800 KB.
+JS 25 KB gzipped on first view (21 KB since issue 2, which added the method row, the steps of two more methods and the scores of the search as the page runs it). The language model and everything it needs load only on request, 28 MB (`docs/specs/meaning-search.md`). CSS 8 KB gzipped. Fonts 71 KB (70,236 bytes in three files; the serif headline face is 7 KB heavier than the condensed one it replaced). No hero image. First view under 800 KB.
 
 ## Acceptance criteria
 
