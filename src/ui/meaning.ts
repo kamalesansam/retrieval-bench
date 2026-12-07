@@ -20,7 +20,7 @@ export interface Meaning {
   fail(): void;
 }
 
-/** How long a download may bring no byte before the row says the connection is slow. */
+/** How long the percentage may stand unchanged before the row says the connection is slow. */
 const STALLED_MS = 8000;
 
 /** What the row says while a load runs. */
@@ -134,7 +134,11 @@ export function mountMeaning(results: Results, onChange: () => void): Meaning {
           return;
         }
         // The share is honest as it comes. The figure still never steps back on screen.
-        percent = Math.max(percent, Math.min(99, Math.floor(share * 100)));
+        const next = Math.max(percent, Math.min(99, Math.floor(share * 100)));
+        // Bytes that do not move the figure change nothing on screen, so they do not restart the
+        // eight seconds either: on a slow line the figure can stand while bytes keep coming.
+        if (next === percent) return;
+        percent = next;
         say("loading", percent);
         watch();
       });
