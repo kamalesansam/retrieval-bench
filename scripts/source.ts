@@ -52,15 +52,26 @@ export const VECTORS_META_PATH = "data/vectors/meta.json";
  * The cross-encoder that reorders Hybrid's top 20. It reads the question and one passage together
  * and returns one score for the pair. Trained on MS MARCO by the sentence-transformers project
  * (cross-encoder/ms-marco-MiniLM-L6-v2, Apache-2.0); this is the ONNX conversion by Xenova, pinned
- * to a commit like the embedding model. Full precision, as for the benchmark's embeddings.
+ * to a commit like the embedding model.
  */
 export const RERANKER = {
   model: "Xenova/ms-marco-MiniLM-L-6-v2",
   revision: "a09144355adeed5f58c8ed011d209bf8ee5a1fec",
-  dtype: "fp32",
-  file: "onnx/model.onnx",
   licence: "Apache-2.0",
 } as const;
+
+/**
+ * Two builds of that model are scored. "fp32" is the benchmark, full precision as for the embeddings.
+ * "q8" has 8-bit weights, a quarter of the size: the build a page can load (see the README, "A reranker
+ * a browser can load"). Each keeps its scores and its metadata in a file of its own; the candidate lists
+ * are the same for both.
+ */
+export const RERANKER_BUILDS = {
+  fp32: { dtype: "fp32", file: "onnx/model.onnx", scores: "results/rerank/scores.f32", meta: "results/rerank/meta.json" },
+  q8: { dtype: "q8", file: "onnx/model_quantized.onnx", scores: "results/rerank/scores.q8.f32", meta: "results/rerank/meta.q8.json" },
+} as const;
+
+export type RerankerBuild = (typeof RERANKER_BUILDS)[keyof typeof RERANKER_BUILDS];
 
 /** How many of Hybrid's passages the cross-encoder reorders, per question. */
 export const RERANK_DEPTH = 20;
@@ -75,6 +86,4 @@ export const RERANK_SAMPLE_EVERY = 50;
  * Scoring every question takes over an hour on four cores, too long for every pull request, so the
  * scores are committed beside results.json (1.3 MB with their candidate lists) and checked by sample.
  */
-export const RERANK_SCORES_PATH = "results/rerank/scores.f32";
 export const RERANK_CANDIDATES_PATH = "results/rerank/candidates.u16";
-export const RERANK_META_PATH = "results/rerank/meta.json";

@@ -14,6 +14,8 @@
     "pack": "node scripts/pack.ts",
     "rerank": "node scripts/rerank.ts",
     "rerank:check": "node scripts/rerank.ts --check",
+    "rerank:q8": "node scripts/rerank.ts --build q8",
+    "rerank:q8:check": "node scripts/rerank.ts --build q8 --check",
     "eval": "node scripts/eval.ts",
     "eval:check": "node scripts/eval.ts --check",
     "typecheck": "tsc --noEmit",

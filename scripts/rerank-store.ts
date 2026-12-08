@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { RERANK_CANDIDATES_PATH, RERANK_DEPTH, RERANK_META_PATH, RERANK_SCORES_PATH, RERANKER } from "./source.ts";
+import { RERANK_CANDIDATES_PATH, RERANK_DEPTH, RERANKER, type RerankerBuild } from "./source.ts";
 
 export interface Latency {
   /** Milliseconds to tokenise one question with its passages and run the model on them, per question. */
@@ -30,11 +30,11 @@ export interface RerankMeta extends RerankKey {
   latency: Latency;
 }
 
-export function describeRerank(vectorInputs: string, questions: readonly string[], candidates: readonly number[][]): RerankKey {
+export function describeRerank(build: RerankerBuild, vectorInputs: string, questions: readonly string[], candidates: readonly number[][]): RerankKey {
   const hash = createHash("sha256").update(vectorInputs).update("\u0001");
   for (const text of questions) hash.update(text).update("\n\u0000");
   hash.update(packCandidates(candidates));
-  return { model: RERANKER.model, revision: RERANKER.revision, dtype: RERANKER.dtype, depth: RERANK_DEPTH, questions: questions.length, inputs: hash.digest("hex") };
+  return { model: RERANKER.model, revision: RERANKER.revision, dtype: build.dtype, depth: RERANK_DEPTH, questions: questions.length, inputs: hash.digest("hex") };
 }
 
 function packCandidates(candidates: readonly number[][]): Uint8Array {
@@ -52,9 +52,9 @@ function packCandidates(candidates: readonly number[][]): Uint8Array {
 const sameKey = (meta: RerankMeta | null, key: RerankKey): boolean =>
   meta !== null && (Object.keys(key) as Array<keyof RerankKey>).every((k) => meta[k] === key[k]);
 
-async function readMeta(): Promise<RerankMeta | null> {
+async function readMeta(build: RerankerBuild): Promise<RerankMeta | null> {
   try {
-    return JSON.parse(await readFile(RERANK_META_PATH, "utf8")) as RerankMeta;
+    return JSON.parse(await readFile(build.meta, "utf8")) as RerankMeta;
   } catch {
     return null;
   }
@@ -67,12 +67,12 @@ export interface Reranked {
   scores: Float32Array;
 }
 
-/** The stored scores, or null when there are none or they were made from other inputs. */
-export async function readRerank(key: RerankKey): Promise<Reranked | null> {
-  const meta = await readMeta();
+/** The stored scores of one build, or null when there are none or they were made from other inputs. */
+export async function readRerank(build: RerankerBuild, key: RerankKey): Promise<Reranked | null> {
+  const meta = await readMeta(build);
   if (!sameKey(meta, key) || meta === null) return null;
   const rows = key.questions * key.depth;
-  const scoreBytes = await readFile(RERANK_SCORES_PATH);
+  const scoreBytes = await readFile(build.scores);
   const candidateBytes = await readFile(RERANK_CANDIDATES_PATH);
   if (scoreBytes.byteLength !== rows * 4 || candidateBytes.byteLength !== rows * 2) return null;
   const scores = new Float32Array(scoreBytes.buffer.slice(scoreBytes.byteOffset, scoreBytes.byteOffset + scoreBytes.byteLength));
@@ -81,9 +81,9 @@ export async function readRerank(key: RerankKey): Promise<Reranked | null> {
   return { meta, candidates, scores };
 }
 
-export async function writeRerank(meta: RerankMeta, candidates: readonly number[][], scores: Float32Array): Promise<void> {
-  await mkdir(dirname(RERANK_META_PATH), { recursive: true });
-  await writeFile(RERANK_SCORES_PATH, new Uint8Array(scores.buffer, scores.byteOffset, scores.byteLength));
+export async function writeRerank(build: RerankerBuild, meta: RerankMeta, candidates: readonly number[][], scores: Float32Array): Promise<void> {
+  await mkdir(dirname(build.meta), { recursive: true });
+  await writeFile(build.scores, new Uint8Array(scores.buffer, scores.byteOffset, scores.byteLength));
   await writeFile(RERANK_CANDIDATES_PATH, packCandidates(candidates));
-  await writeFile(RERANK_META_PATH, JSON.stringify(meta, null, 2) + "\n");
+  await writeFile(build.meta, JSON.stringify(meta, null, 2) + "\n");
 }
