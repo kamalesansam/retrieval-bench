@@ -13,7 +13,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { cpus } from "node:os";
 import { AutoModelForSequenceClassification, AutoTokenizer, env } from "@huggingface/transformers";
 import type { Corpus, Question } from "../src/core/corpus.ts";
-import { percentile } from "../src/core/rerank.ts";
+import { percentile, rerank } from "../src/core/rerank.ts";
 import { hybridCandidates } from "./candidates.ts";
 import { describeRerank, readRerank, writeRerank, type Latency } from "./rerank-store.ts";
 import { CORPUS_PATH, MODEL_CACHE, QUESTIONS_PATH, RERANK_DEPTH, RERANK_SAMPLE_EVERY, RERANKER, RERANKER_BUILDS } from "./source.ts";
@@ -27,10 +27,16 @@ if (buildName !== "fp32" && buildName !== "q8") throw new Error(`--build must be
 const build = RERANKER_BUILDS[buildName];
 
 /**
- * How far a fresh score may be from the stored one. Scores are logits, from about -11 to 11 on this
- * data. The same machine gives the same bits; another processor may differ in the last digits.
+ * How far a fresh sample may be from the stored scores. Scores are logits, from about -11 to 11 on this
+ * data, and the same machine gives the same bits. At full precision another processor differs in the
+ * last digits only. The 8-bit build does not: on 2026-12-08 CI's AMD EPYC runner scored the sample up to
+ * 0.503 away from the scores an Apple M3 Pro had stored. So for it the check also counts what matters, the
+ * questions whose right paragraph lands on another rank, and the score bound is about twice that measurement.
  */
-const SCORE_TOLERANCE = { fp32: 0.01, q8: 0.01 }[buildName];
+const LIMITS = {
+  fp32: { score: 0.01, rankShare: 0 },
+  q8: { score: 1.0, rankShare: 0.1 },
+}[buildName];
 
 type Score = (question: string, passages: readonly string[]) => Promise<Float32Array>;
 
@@ -159,11 +165,21 @@ sample.forEach((i, n) => {
     furthest = Math.max(furthest, Math.abs(fresh.scores[n * RERANK_DEPTH + j]! - stored.scores[i * RERANK_DEPTH + j]!));
   }
 });
+const rightRank = (i: number, scores: Float32Array): number => {
+  const relevant = new Set(questions[i]![2]);
+  return rerank(candidates[i]!, scores).findIndex((doc) => relevant.has(doc));
+};
+const rankChanges = sample.filter(
+  (i, n) => rightRank(i, fresh.scores.subarray(n * RERANK_DEPTH, (n + 1) * RERANK_DEPTH)) !== rightRank(i, stored.scores.subarray(i * RERANK_DEPTH, (i + 1) * RERANK_DEPTH)),
+).length;
 const here = summarize(fresh.times);
 console.log(`latency on this machine, ${here.questions} questions: p50 ${here.p50Ms} ms, p95 ${here.p95Ms} ms per question of ${RERANK_DEPTH} pairs (${here.machine})`);
 console.log(`stored scores: p50 ${stored.meta.latency.p50Ms} ms, p95 ${stored.meta.latency.p95Ms} ms (${stored.meta.latency.machine})`);
 console.log(`largest difference between fresh and stored scores over ${sample.length} questions: ${furthest.toExponential(2)}`);
-if (furthest > SCORE_TOLERANCE) {
-  console.error(`the stored scores do not match the model (difference ${furthest} above ${SCORE_TOLERANCE}). Run \`npm run rerank -- --build ${build.dtype} --force\`.`);
+console.log(`questions whose right paragraph lands on another rank with the fresh scores: ${rankChanges} of ${sample.length}`);
+if (furthest > LIMITS.score || rankChanges > LIMITS.rankShare * sample.length) {
+  console.error(
+    `the stored ${build.dtype} scores do not match the model (score difference up to ${LIMITS.score}, ranks changed for up to ${LIMITS.rankShare * 100}% of the sample). Run \`npm run rerank -- --build ${build.dtype} --force\`.`,
+  );
   process.exit(1);
 }
