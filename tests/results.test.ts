@@ -118,6 +118,27 @@ describe("the README", () => {
     expect(readme).toContain(`${share(packed.dense.moved)} of the questions with Dense and ${share(packed.hybrid.moved)} with Hybrid`);
   });
 
+  it("has the 8-bit reranker's scores, what it moved against full precision, its size and its latency", () => {
+    const { rerank, rerankQ8, dataset } = results;
+    expect(rerankQ8.model.dtype).toBe("q8");
+    expect(rerankQ8.model.revision).toBe(rerank.model.revision);
+    expect(rerankQ8.model.bytes).toBeLessThan(rerank.model.bytes / 3);
+    expect(rerankQ8.latency.questions).toBe(dataset.questions);
+    expect(rerankQ8.moved).toBeLessThanOrEqual(dataset.questions);
+    expect(readme).toContain(`| Hybrid, reranked by the 8-bit build | ${six(rerankQ8.metrics)} |`);
+    expect(readme).toContain(`| Hybrid reranked by the 8-bit build, report part | ${six(rerankQ8.heldOut)} |`);
+    expect(readme).toContain(`${int.format(rerankQ8.model.bytes)} bytes`);
+    expect(readme).toContain(`${int.format(rerankQ8.moved)} of ${int.format(dataset.questions)} questions`);
+    expect(readme).toContain(`${int.format(rerankQ8.up)} questions move up and ${int.format(rerankQ8.down)} move down`);
+    expect(readme).toContain(`${int.format(rerankQ8.latency.p50Ms)} ms at the median and ${int.format(rerankQ8.latency.p95Ms)} ms at the 95th percentile`);
+    expect(readme).toContain(rerankQ8.latency.machine);
+    const drop = (full: Summary, small: Summary): number =>
+      Math.max(...["1", "5", "10", "20"].map((k) => (full.recall[k] ?? 0) - (small.recall[k] ?? 0)), full.mrr10 - small.mrr10, full.ndcg10 - small.ndcg10);
+    expect(readme).toContain(`no metric drops by more than ${drop(rerank.metrics, rerankQ8.metrics).toFixed(4)}`);
+    expect(readme).toContain(`the largest drop is ${drop(rerank.heldOut, rerankQ8.heldOut).toFixed(4)}`);
+    expect(readme).toContain(`${((rerankQ8.moved / dataset.questions) * 100).toFixed(1)}%`);
+  });
+
   it("has the reranked scores, the ranks that moved, the model size and the latency", () => {
     const { rerank, dataset } = results;
     const hybrid = results.methods.find((m) => m.id === "hybrid");

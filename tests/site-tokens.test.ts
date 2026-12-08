@@ -58,6 +58,16 @@ function results(recall5: number, denseCurve = [0.5, 0.6], hybridRecall: Record<
       down: 0,
       latency: { p50Ms: 1, p95Ms: 2, questions: 6, machine: "m" },
     },
+    rerankQ8: {
+      model: { id: "org/reranker", revision: "def", dtype: "q8", bytes: 1 },
+      depth: 20,
+      metrics: part(0.9),
+      heldOut: part(0.9),
+      up: 0,
+      down: 0,
+      moved: 0,
+      latency: { p50Ms: 1, p95Ms: 2, questions: 6, machine: "m" },
+    },
     ablations: [],
     featured: {
       index: 0,

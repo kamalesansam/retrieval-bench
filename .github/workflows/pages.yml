@@ -37,6 +37,8 @@ jobs:
         run: npm run embed
       - name: Score a sample of the reranker's committed scores again, to check them and time them here
         run: npm run rerank:check
+      - name: Score a sample of the 8-bit reranker's committed scores again, to check them and time them here
+        run: npm run rerank:q8:check
       - name: Re-run the eval and compare with results/results.json
         run: npm run eval:check
       - name: Pack the passage vectors for the page, one byte per value

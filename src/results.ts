@@ -81,6 +81,13 @@ export interface Results {
     down: number;
     latency: { p50Ms: number; p95Ms: number; questions: number; machine: string };
   };
+  /**
+   * The same rerank with the 8-bit build of the cross-encoder, a quarter of the size: the build a page can
+   * load. `up` and `down` are counted against Hybrid, as in `rerank`. `moved` counts the questions whose
+   * right passage lands on another rank than with the full-precision reranker. `latency` was measured
+   * while its scores were made, on the machine named in it.
+   */
+  rerankQ8: Results["rerank"] & { moved: number };
   /** BM25 with one decision undone, scored on both parts, to show what each decision was worth. */
   ablations: Array<{ id: string; label: string; tune: Summary; report: Summary }>;
   /** The test question the demo runs on load. The eval fails if its passage is not ranked first. */

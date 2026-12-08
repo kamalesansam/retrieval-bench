@@ -196,6 +196,27 @@ The eval measures that on every question ([#32](https://github.com/kamalesansam/
 
 **How the scores are kept.** Scoring every question takes over two hours on that machine, too long for every pull request. So the scores are committed beside the results file, in [`results/rerank/`](results/rerank/) (1.3 MB with the candidate lists), keyed to the model and to every input. On every run `npm run rerank:check`, which CI runs, scores every 50th question again, 212 in all: the fresh scores must match the committed ones within 0.01, and it prints the latency of the machine it runs on. The eval then reproduces the table from the committed scores.
 
+## A reranker a browser can load
+
+The reranker above is 90,992,115 bytes, too much to ask a visitor to download. The same commit of the model also has an 8-bit build, 23,143,499 bytes, a quarter of the size. Before the page offers reranking, the eval measures what that build costs ([#34](https://github.com/kamalesansam/retrieval-bench/issues/34)). `npm run rerank:q8` scores the same 20 paragraphs of every question with it, in the same batches, and the eval reorders Hybrid's top 20 by those scores. Nothing else changes and nothing is tuned.
+
+| Method | Recall@1 | Recall@5 | Recall@10 | Recall@20 | MRR@10 | nDCG@10 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hybrid, reranked | 0.873 | 0.973 | 0.983 | 0.987 | 0.917 | 0.934 |
+| Hybrid, reranked by the 8-bit build | 0.873 | 0.973 | 0.983 | 0.987 | 0.917 | 0.933 |
+| Hybrid reranked, report part | 0.860 | 0.970 | 0.983 | 0.986 | 0.908 | 0.927 |
+| Hybrid reranked by the 8-bit build, report part | 0.858 | 0.970 | 0.982 | 0.986 | 0.907 | 0.926 |
+
+**The 8-bit build keeps almost all of the gain.** On all questions no metric drops by more than 0.0007; on the report part the largest drop is 0.0018, in recall@1. Against Hybrid, 1,935 questions move up and 491 move down, close to the full-precision reranker's 1,930 and 481.
+
+**Single questions do move.** The right paragraph lands on another rank than with the full-precision reranker for 278 of 10,570 questions, 2.6%. So a live ranking in the page can differ from the eval's for about one question in forty.
+
+**It is faster.** Scoring one question's 20 paragraphs took 213 ms at the median and 439 ms at the 95th percentile, timed over all 10,570 questions on the machine that wrote these scores: Apple M3 Pro, 11 threads, darwin arm64, Node 26.14.0. The full-precision timings above come from another machine. For a fair comparison, [one CI run](https://github.com/kamalesansam/retrieval-bench/actions/runs/48013777145/job/147297766339) timed both builds on the same 212 questions on one runner (Intel Xeon Platinum 8573C, 4 threads): 959 ms at the median for full precision, 614 ms for the 8-bit build. A phone in a browser will be slower than either, and the page will measure its own.
+
+**Its scores depend on the processor.** At full precision CI's x86 runners reproduce the committed scores to the last digit. The 8-bit build does not: in the same run the Intel runner, and an AMD EPYC runner before it, scored the sample up to 0.503 away from the scores the M3 Pro stored, as the 8-bit embedding model did in "Reproducing the dense numbers". What that does to the ranking is small: the right paragraph landed on another rank for 1 of the 212 sampled questions. The figures in the table above are the M3 Pro's.
+
+**How the scores are kept.** As for the full-precision build: in [`results/rerank/`](results/rerank/) (`scores.q8.f32` and `meta.q8.json`, beside the shared candidate lists), keyed to the build and to every input. `npm run rerank:q8:check`, which CI runs, scores every 50th question again. It fails if a fresh score is more than 1.0 from the committed one, or if the right paragraph lands on another rank for more than 1% of those questions, about twice what the x86 runners showed.
+
 ## Design
 
 The demo follows [`DESIGN.md`](DESIGN.md): two neutrals and one accent, two type families, one spacing scale, a short list of things that move. The page was built from a written spec, [`docs/specs/pitch-page.md`](docs/specs/pitch-page.md), and graded by a separate review, [`docs/specs/pitch-page.review.md`](docs/specs/pitch-page.review.md). Search by meaning in the browser has its own spec and review: [`docs/specs/meaning-search.md`](docs/specs/meaning-search.md) and [`docs/specs/meaning-search.review.md`](docs/specs/meaning-search.review.md).
@@ -209,6 +230,7 @@ npm run data        # download SQuAD dev, check SHA-256, write public/data
 npm run embed       # download the pinned model (90 MB) and embed every passage and question into data/vectors
 npm run pack        # pack the passage vectors to one byte per value for the page, into public/data
 npm run rerank      # check the committed reranker scores on a sample and time them here; rescores every question (over two hours) only if they are stale
+npm run rerank:q8   # the same for the 8-bit build of the reranker, the one a page can load (43 minutes to rescore everything on an Apple M3 Pro)
 npm run eval        # tune on one half, score all questions with every method, write results/results.json
 npm run eval:check  # what CI runs: fail if results.json does not reproduce
 npm run dev         # the demo at http://localhost:5173/retrieval-bench/
