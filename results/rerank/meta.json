@@ -1,0 +1,14 @@
+{
+  "model": "Xenova/ms-marco-MiniLM-L-6-v2",
+  "revision": "a09144355adeed5f58c8ed011d209bf8ee5a1fec",
+  "dtype": "fp32",
+  "depth": 20,
+  "questions": 10570,
+  "inputs": "2acf76c79c2a58106bd3797b2f3d73a83617e7b680e7e514c005e93d7606d4db",
+  "latency": {
+    "p50Ms": 685,
+    "p95Ms": 1339,
+    "questions": 10570,
+    "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz, 4 threads, linux x64, Node 26.14.0"
+  }
+}

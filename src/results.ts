@@ -66,6 +66,21 @@ export interface Results {
    * file. `moved` is counted against the full-precision run, as in `mixed`.
    */
   packed: { dtype: string; bytes: number; dense: MixedRun; hybrid: MixedRun };
+  /**
+   * Hybrid's top 20 reordered by a cross-encoder, which scores the question and each passage together.
+   * `up` and `down` count the questions whose right passage ranks higher or lower than in Hybrid.
+   * `latency` is the time to score one question's 20 passages, measured over every question on the
+   * machine named in it.
+   */
+  rerank: {
+    model: { id: string; revision: string; dtype: string; bytes: number };
+    depth: number;
+    metrics: Summary;
+    heldOut: Summary;
+    up: number;
+    down: number;
+    latency: { p50Ms: number; p95Ms: number; questions: number; machine: string };
+  };
   /** BM25 with one decision undone, scored on both parts, to show what each decision was worth. */
   ablations: Array<{ id: string; label: string; tune: Summary; report: Summary }>;
   /** The test question the demo runs on load. The eval fails if its passage is not ranked first. */

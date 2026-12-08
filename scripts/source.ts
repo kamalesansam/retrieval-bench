@@ -47,3 +47,34 @@ export const PASSAGE_VECTORS_PATH = "data/vectors/passages.f32";
 export const QUESTION_VECTORS_PATH = "data/vectors/questions.f32";
 export const BROWSER_QUESTION_VECTORS_PATH = "data/vectors/questions.q8.f32";
 export const VECTORS_META_PATH = "data/vectors/meta.json";
+
+/**
+ * The cross-encoder that reorders Hybrid's top 20. It reads the question and one passage together
+ * and returns one score for the pair. Trained on MS MARCO by the sentence-transformers project
+ * (cross-encoder/ms-marco-MiniLM-L6-v2, Apache-2.0); this is the ONNX conversion by Xenova, pinned
+ * to a commit like the embedding model. Full precision, as for the benchmark's embeddings.
+ */
+export const RERANKER = {
+  model: "Xenova/ms-marco-MiniLM-L-6-v2",
+  revision: "a09144355adeed5f58c8ed011d209bf8ee5a1fec",
+  dtype: "fp32",
+  file: "onnx/model.onnx",
+  licence: "Apache-2.0",
+} as const;
+
+/** How many of Hybrid's passages the cross-encoder reorders, per question. */
+export const RERANK_DEPTH = 20;
+
+/**
+ * Every run of scripts/rerank.ts scores every 50th question again, 212 in all, even when the committed
+ * scores are current: it checks them against the model and measures this machine's latency.
+ */
+export const RERANK_SAMPLE_EVERY = 50;
+
+/**
+ * Scoring every question takes over an hour on four cores, too long for every pull request, so the
+ * scores are committed beside results.json (1.3 MB with their candidate lists) and checked by sample.
+ */
+export const RERANK_SCORES_PATH = "results/rerank/scores.f32";
+export const RERANK_CANDIDATES_PATH = "results/rerank/candidates.u16";
+export const RERANK_META_PATH = "results/rerank/meta.json";

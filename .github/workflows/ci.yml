@@ -1,4 +1,4 @@
-# Runs the checks on every pull request: types, unit tests, the data build, the embeddings and the eval check.
+# Runs the checks on every pull request: types, unit tests, the data build, the embeddings, the reranker check and the eval check.
 name: CI
 
 on:
@@ -30,6 +30,8 @@ jobs:
           key: model-${{ hashFiles('scripts/source.ts') }}
       - name: Embed every passage and question with the pinned model
         run: npm run embed
+      - name: Score a sample of the reranker's committed scores again, to check them and time them here
+        run: npm run rerank:check
       - name: Re-run the eval and compare with results/results.json
         run: npm run eval:check
       - name: Pack the passage vectors for the page, one byte per value

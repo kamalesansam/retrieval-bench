@@ -118,6 +118,31 @@ describe("the README", () => {
     expect(readme).toContain(`${share(packed.dense.moved)} of the questions with Dense and ${share(packed.hybrid.moved)} with Hybrid`);
   });
 
+  it("has the reranked scores, the ranks that moved, the model size and the latency", () => {
+    const { rerank, dataset } = results;
+    const hybrid = results.methods.find((m) => m.id === "hybrid");
+    if (!hybrid) throw new Error("results.json has no hybrid method");
+    expect(readme).toContain(`| Hybrid | ${six(hybrid.metrics)} |`);
+    expect(readme).toContain(`| Hybrid, reranked | ${six(rerank.metrics)} |`);
+    expect(readme).toContain(`| Hybrid, report part | ${six(hybrid.heldOut)} |`);
+    expect(readme).toContain(`| Hybrid reranked, report part | ${six(rerank.heldOut)} |`);
+    expect(readme).toContain(`${int.format(rerank.up)} questions move up and ${int.format(rerank.down)} move down`);
+    expect(readme).toContain(`${int.format(rerank.model.bytes)} bytes`);
+    expect(readme).toContain(`${int.format(rerank.latency.p50Ms)} ms`);
+    expect(readme).toContain(`${int.format(rerank.latency.p95Ms)} ms`);
+    expect(readme).toContain(rerank.latency.machine);
+    expect(readme).toContain(rerank.model.revision);
+    expect(rerank.latency.questions).toBe(dataset.questions);
+    const pct = (share: number | undefined): string => `${((share ?? 0) * 100).toFixed(1)}%`;
+    expect(readme).toContain(`first for ${pct(rerank.metrics.recall["1"])} of the questions, against ${pct(hybrid.metrics.recall["1"])} for Hybrid`);
+    expect(readme).toContain(`top 20 for ${pct(hybrid.metrics.recall["20"])} of the questions, but first for only ${pct(hybrid.metrics.recall["1"])}`);
+    expect(readme).toContain(`${(rerank.heldOut.recall["1"] ?? 0).toFixed(3)} against ${(hybrid.heldOut.recall["1"] ?? 0).toFixed(3)}`);
+    expect(readme).toContain(`MRR@10 rises from ${hybrid.metrics.mrr10.toFixed(3)} to ${rerank.metrics.mrr10.toFixed(3)}`);
+    // Reranking reorders the top 20 and nothing else.
+    expect(rerank.metrics.recall["20"]).toBe(hybrid.metrics.recall["20"]);
+    expect(rerank.heldOut.recall["20"]).toBe(hybrid.heldOut.recall["20"]);
+  });
+
   it("names the date of the run that wrote the results file", () => {
     expect(readme).toContain(results.generatedAt);
   });
