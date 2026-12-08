@@ -7,7 +7,8 @@
  * It also scores the questions as a browser would embed them, with the 8-bit build of the model,
  * against the same full-precision passage vectors, and then against the passage vectors packed
  * into one byte per value, the form in which the page downloads them.
- * Last, it reorders Hybrid's top 20 by the cross-encoder scores that scripts/rerank.ts stored.
+ * Last, it reorders Hybrid's top 20 by the cross-encoder scores that scripts/rerank.ts stored, once for each
+ * build of the model.
  */
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { ANSERINI_PARAMS, Bm25Index, DEFAULT_PARAMS, type Bm25Params } from "../src/core/bm25.ts";
@@ -25,7 +26,7 @@ import { tokenize } from "../src/core/tokenize.ts";
 import { BM25_GRID, pickBest, RRF_GRID } from "../src/core/tuning.ts";
 import type { Method, MixedRun, Results } from "../src/results.ts";
 import { describeRerank, readRerank } from "./rerank-store.ts";
-import { BROWSER_DTYPE, CORPUS_PATH, EMBEDDER, MODEL_CACHE, MODEL_FILES, PACKED_DTYPE, QUESTIONS_PATH, RERANK_DEPTH, RERANKER, RESULTS_PATH, SQUAD } from "./source.ts";
+import { BROWSER_DTYPE, CORPUS_PATH, EMBEDDER, MODEL_CACHE, MODEL_FILES, PACKED_DTYPE, QUESTIONS_PATH, RERANK_DEPTH, RERANKER, RERANKER_BUILDS, RESULTS_PATH, SQUAD, type RerankerBuild } from "./source.ts";
 import { describeInputs, readVectors } from "./vectors.ts";
 
 /** "Who was the first person in space?" The demo runs it on load, so it has to be a clean hit. */
@@ -163,25 +164,29 @@ const packed: Results["packed"] = {
 // Hybrid's top 20, reordered by the cross-encoder (scripts/rerank.ts). Only the order within the 20 changes,
 // so recall@20 must stay exactly Hybrid's. Nothing is tuned: the scores are used as the model gives them.
 if (RERANK_DEPTH !== CURVE_MAX_K) throw new Error("the reranker must reorder exactly the depth the metrics cover");
-const stored = await readRerank(
-  describeRerank(
-    vectorInputs.inputs,
-    questions.map(([, q]) => q),
-    hybridRuns.map((r) => r.ranked),
-  ),
-);
-if (!stored) throw new Error("results/rerank is missing or was made from other rankings or another model. Run `npm run rerank` first.");
-const rerankedRuns = hybridRuns.map((r, i) => ({ ranked: rerank(r.ranked, stored.scores.subarray(i * RERANK_DEPTH, (i + 1) * RERANK_DEPTH)), relevant: r.relevant }));
-const reranked = score(rerankedRuns);
-if (reranked.metrics.recall["20"] !== hybrid.metrics.recall["20"]) throw new Error("reranking changed recall@20, so it moved a passage in or out of the top 20");
-const rerankResult: Results["rerank"] = {
-  model: { id: RERANKER.model, revision: RERANKER.revision, dtype: RERANKER.dtype, bytes: await modelBytes(RERANKER.file, RERANKER, "rerank") },
-  depth: RERANK_DEPTH,
-  metrics: reranked.metrics,
-  heldOut: reranked.heldOut,
-  ...compareRanks(hybrid.ranks, reranked.ranks),
-  latency: stored.meta.latency,
+const rerankKeyInputs = [vectorInputs.inputs, questions.map(([, q]) => q), hybridRuns.map((r) => r.ranked)] as const;
+const rerankWith = async (build: RerankerBuild) => {
+  const stored = await readRerank(build, describeRerank(build, ...rerankKeyInputs));
+  if (!stored) throw new Error(`${build.scores} is missing or was made from other rankings or another model. Run \`npm run rerank -- --build ${build.dtype}\` first.`);
+  const runs = hybridRuns.map((r, i) => ({ ranked: rerank(r.ranked, stored.scores.subarray(i * RERANK_DEPTH, (i + 1) * RERANK_DEPTH)), relevant: r.relevant }));
+  const scored = score(runs);
+  if (scored.metrics.recall["20"] !== hybrid.metrics.recall["20"]) throw new Error("reranking changed recall@20, so it moved a passage in or out of the top 20");
+  const result: Results["rerank"] = {
+    model: { id: RERANKER.model, revision: RERANKER.revision, dtype: build.dtype, bytes: await modelBytes(build.file, RERANKER, "rerank") },
+    depth: RERANK_DEPTH,
+    metrics: scored.metrics,
+    heldOut: scored.heldOut,
+    ...compareRanks(hybrid.ranks, scored.ranks),
+    latency: stored.meta.latency,
+  };
+  return { result, ranks: scored.ranks };
 };
+const fullRerank = await rerankWith(RERANKER_BUILDS.fp32);
+const rerankResult = fullRerank.result;
+// The same with the 8-bit build, the one a page can load. \`moved\` counts the questions whose right passage
+// lands on another rank than with the full-precision reranker.
+const smallRerank = await rerankWith(RERANKER_BUILDS.q8);
+const rerankQ8: Results["rerankQ8"] = { ...smallRerank.result, moved: countMoved(smallRerank.ranks, fullRerank.ranks) };
 
 // Two decisions undone, one at a time, to show what each was worth on both parts.
 const both = (runs: (which: readonly number[]) => Run[]) => ({ tune: summarize(runs(split.tune)), report: summarize(runs(split.report)) });
@@ -254,6 +259,7 @@ const fresh: Results = {
   mixed,
   packed,
   rerank: rerankResult,
+  rerankQ8,
   ablations,
   featured: {
     index: featuredIndex,
@@ -289,7 +295,7 @@ if (check) {
       a: r.ablations,
       f: r.featured,
       x: [r.mixed.questions, r.mixed.passages, r.packed.dtype, r.packed.bytes],
-      r: [r.rerank.model, r.rerank.depth],
+      r: [r.rerank.model, r.rerank.depth, r.rerankQ8.model, r.rerankQ8.depth],
       m: r.methods.map(({ id, label, params, model }) => ({ id, label, params, model })),
     });
   if (frame(committed) !== frame(fresh)) fail("the dataset, the split, a setting, the BM25 grid, an ablation, a model file, the packed vectors' size, the reranker or the featured question changed");
@@ -334,6 +340,12 @@ if (check) {
     console.log(`Hybrid reranked, ranks moved ${side}: ${fresh.rerank[side]} here, ${committed.rerank[side]} in the committed run, largest metric difference ${d.metric.toFixed(4)}`);
     if (!within(d, DENSE_TOLERANCE)) fail(`the reranked run moved by more than the allowed ${DENSE_TOLERANCE.metric} per metric or ${DENSE_TOLERANCE.ranks * 100}% of questions\nfresh ${figures(fresh.rerank.metrics)}`);
   }
+  // The 8-bit reranker's scores are committed too, so its run is compared the same way, on all three counts.
+  for (const side of ["up", "down", "moved"] as const) {
+    const d = countedDrift({ ...committed.rerankQ8, moved: committed.rerankQ8[side] }, { ...fresh.rerankQ8, moved: fresh.rerankQ8[side] });
+    console.log(`Hybrid reranked by the ${fresh.rerankQ8.model.dtype} build, ${side === "moved" ? "ranks moved from the full-precision reranker" : `ranks moved ${side}`}: ${fresh.rerankQ8[side]} here, ${committed.rerankQ8[side]} in the committed run, largest metric difference ${d.metric.toFixed(4)}`);
+    if (!within(d, DENSE_TOLERANCE)) fail(`the ${fresh.rerankQ8.model.dtype} reranked run moved by more than the allowed ${DENSE_TOLERANCE.metric} per metric or ${DENSE_TOLERANCE.ranks * 100}% of questions\nfresh ${figures(fresh.rerankQ8.metrics)}`);
+  }
   console.log(`${RESULTS_PATH} reproduced (${questions.length} questions, ${fresh.methods.length} methods, ${seconds.toFixed(1)} s)`);
 } else {
   await writeFile(RESULTS_PATH, JSON.stringify(fresh, null, 2) + "\n");
@@ -348,7 +360,10 @@ if (check) {
     console.log(`${label}: ${figures(run.metrics)}\n  report part: ${figures(run.heldOut)}\n  ${run.moved} ranks moved from full precision`);
   }
   console.log(
-    `Hybrid reranked by ${RERANKER.model}: ${figures(rerankResult.metrics)}\n  report part: ${figures(rerankResult.heldOut)}\n  ${rerankResult.up} questions moved up, ${rerankResult.down} down`,
+    `Hybrid reranked by ${RERANKER.model} (${rerankResult.model.dtype}): ${figures(rerankResult.metrics)}\n  report part: ${figures(rerankResult.heldOut)}\n  ${rerankResult.up} questions moved up, ${rerankResult.down} down`,
+  );
+  console.log(
+    `Hybrid reranked by the ${rerankQ8.model.dtype} build: ${figures(rerankQ8.metrics)}\n  report part: ${figures(rerankQ8.heldOut)}\n  ${rerankQ8.up} questions moved up, ${rerankQ8.down} down, ${rerankQ8.moved} ranks moved from the full-precision reranker`,
   );
   for (const a of ablations) console.log(`${a.label}\n  tuning part: ${figures(a.tune)}\n  report part: ${figures(a.report)}`);
 }
