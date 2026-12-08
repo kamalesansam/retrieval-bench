@@ -39,7 +39,7 @@ Numbers in braces come from `results/results.json` at build time.
 
 **Hero.** h1: "Ask a question. Get the right paragraph back." Standfirst: "A search engine written from scratch, running in your browser. On {questions} test questions it puts the right paragraph in its top ten {r10} of the time."
 
-**Search.** Label: "Ask about any of {articles} Wikipedia articles". Button: "Search". Row mark: "Right paragraph". Text buttons: "Show the top ten" (then "Show the top five"), "Try a test question", "Show one it misses". Hint: "The test questions load on request, 260 KB.", then "Loading the questions.", then "{questions} test questions loaded." Disclosure: "See the {articles} articles", holding "The list appears when the paragraphs have loaded." and then the article titles. Name of the result list for screen readers: "Ranked paragraphs". Without JavaScript: "The live search needs JavaScript. The numbers on this page do not."
+**Search.** Label: "Ask about any of {articles} Wikipedia articles". Button: "Search". Row mark: "Right paragraph". Between the search box and the status line sits the row for the language model, "Load search by meaning, 28 MB" at rest (`docs/specs/meaning-search.md`). Text buttons: "Show the top ten" (then "Show the top five"), "Try a test question", "Show one it misses". Hint: "The test questions load on request, 260 KB.", then "Loading the questions.", then "{questions} test questions loaded." Disclosure: "See the {articles} articles", holding "The list appears when the paragraphs have loaded." and then the article titles. Name of the result list for screen readers: "Ranked paragraphs". Without JavaScript: "The live search needs JavaScript. The numbers on this page do not."
 
 Status lines:
 
@@ -67,20 +67,20 @@ The featured question is test question 3,854, "Who was the first person in space
 3. "Weigh each word by how rare it is", then a table with the columns "Word", "Paragraphs with it" and "Weight": one row per word with its count and a bar. Table caption for screen readers: "How many of the {passages} paragraphs have each word, and how much the word weighs". "A word in fewer of the {passages} paragraphs says more about which one you want, so it weighs more." With no word left: "No words are left to weigh."
 4. "Score every paragraph and sort", then "Best match: (article title)." and "Every one of the {passages} paragraphs gets a score, and the highest comes first." With no word left: "No words are left to score." With no match: "No paragraph has any of these words." The timing stays in the status line of the search, so this step has no text that changes length between first paint and the first live search.
 
-"The method is called BM25. Newer methods have to beat it. The index is written from scratch in TypeScript, with no search library." Link: "Read the index code".
+"The keyword method is called BM25. Its index is written from scratch in TypeScript, with no search library. Search by meaning runs the all-MiniLM-L6-v2 language model in your browser." Links: "Read the index code", "Read the vector search code", "Read the merge code". Since issue 2 the steps follow the method in use: `docs/specs/meaning-search.md` has the steps for Meaning and for Both.
 
 **What is next.** h2: "The baseline is set. Now to beat it."
 
 1. "Keyword search". "BM25, written from scratch and scored on every test question." Shipped. Links to pull request 9.
-2. "Search by meaning". "Embeddings match a question to a paragraph even when they share no words." Next. Issue 2.
-3. "Both at once". "Keyword and meaning rankings merged into one list." Planned. Issue 5.
-4. "A second read". "A stronger model re-reads the top twenty and reorders them." Planned. Issue 3.
+2. "Search by meaning". "A language model matches a question to a paragraph even when they share no words. It runs in your browser." Shipped. Links to pull request 30.
+3. "Both at once". "Keyword and meaning rankings merged into one list, scored on every test question." Shipped. Links to pull request 25.
+4. "A second read". "A stronger model re-reads the top twenty and reorders them." Next. Issue 3.
 5. "Where it fails". "The questions every method misses, grouped by cause." Planned. Issue 4.
 6. "Smaller vectors". "How much accuracy is lost when the embeddings are stored in less space." Planned. Issue 6.
 
 "The source, the tests and the results file are public." Primary button: "Open the source on GitHub". Text link: "Read the case study".
 
-**Footer.** "A project by Sam Kamalesan. Code under the MIT licence. Questions and paragraphs from SQuAD v1.1 by Rajpurkar and others, used under CC BY-SA 4.0. The paragraph files served here carry the same licence." Links: "Sam Kamalesan on GitHub", "SQuAD v1.1", "CC BY-SA 4.0".
+**Footer.** "A project by Sam Kamalesan. Code under the MIT licence. Questions and paragraphs from SQuAD v1.1 by Rajpurkar and others, used under CC BY-SA 4.0. The paragraph files served here carry the same licence. The language model is all-MiniLM-L6-v2 by the sentence-transformers project, in the ONNX conversion by Xenova, under the Apache 2.0 licence." Links: "Sam Kamalesan on GitHub", "SQuAD v1.1", "CC BY-SA 4.0", "all-MiniLM-L6-v2".
 
 **404.** Title: "Page not found: retrieval-bench". Description: "This page does not exist. Go back to the retrieval-bench search." h1: "This page does not exist." "The link may be old, or the address may have a typo." Button: "Go to the search". Image: a real screenshot of the search, alt "The retrieval-bench search listing the five best paragraphs for a test question".
 
@@ -106,7 +106,7 @@ Inputs: `public/data/corpus.json` (580 KB over the wire, on load), `public/data/
 
 ## Budget
 
-JS 20 KB gzipped in all (19 KB since the results file carries three methods' ranks, the tuning grids and the report-part scores). CSS 8 KB gzipped. Fonts 71 KB (70,236 bytes in three files; the serif headline face is 7 KB heavier than the condensed one it replaced). No hero image. First view under 800 KB.
+JS 25 KB gzipped on first view (21 KB since issue 2, which added the method row, the steps of two more methods and the scores of the search as the page runs it). The language model and everything it needs load only on request, 28 MB (`docs/specs/meaning-search.md`). CSS 8 KB gzipped. Fonts 71 KB (70,236 bytes in three files; the serif headline face is 7 KB heavier than the condensed one it replaced). No hero image. First view under 800 KB.
 
 ## Acceptance criteria
 
@@ -123,7 +123,7 @@ JS 20 KB gzipped in all (19 KB since the results file carries three methods' ran
 
 ## Out of scope
 
-Dense and hybrid search in the browser and reranked retrieval (issues 2 and 3). The dense scores are in the metrics table and the recall curve since issue 18, the hybrid scores since issue 5. A dark mode switch.
+Reranked retrieval (issue 3). A dark mode switch. Dense and hybrid search in the browser were out of scope here and shipped with issue 2: their spec is `docs/specs/meaning-search.md`.
 
 ## Decisions taken
 

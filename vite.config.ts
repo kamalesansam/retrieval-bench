@@ -1,9 +1,20 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
+import { gzipSync } from "node:zlib";
 import { defineConfig, type Plugin } from "vite";
 import type { Results } from "./src/results.ts";
 import { fillTokens, siteTokens } from "./src/site-tokens.ts";
 
 const base = "/retrieval-bench/";
+
+/**
+ * The runtime's WebAssembly file. The page counts its bytes while it downloads, so it needs two
+ * sizes before the first byte arrives (src/ui/embedder.ts): the file as the browser unpacks it,
+ * and the file gzipped, which is about what a server that compresses it puts on the wire.
+ */
+const runtimeFile = readFileSync(createRequire(import.meta.url).resolve("onnxruntime-web/ort-wasm-simd-threaded.wasm"));
+const runtimeBytes = runtimeFile.byteLength;
+const runtimeWireBytes = gzipSync(runtimeFile).byteLength;
 
 /** Fills the {{numbers}} in the HTML from results.json, so the page says what the eval measured. */
 function resultsInHtml(): Plugin {
@@ -15,6 +26,36 @@ function resultsInHtml(): Plugin {
         const results = JSON.parse(readFileSync("results/results.json", "utf8")) as Results;
         return fillTokens(html, siteTokens(results));
       },
+    },
+  };
+}
+
+/** The vector file the page downloads has to be the one the eval scored: the build stops when its size is not the recorded one. */
+function packedVectorsMatchResults(): Plugin {
+  const path = "public/data/passages.i8.bin";
+  return {
+    name: "packed-vectors-match-results",
+    apply: "build",
+    buildStart() {
+      const results = JSON.parse(readFileSync("results/results.json", "utf8")) as Results;
+      const size = statSync(path, { throwIfNoEntry: false })?.size;
+      if (size !== results.packed.bytes) {
+        throw new Error(`${path} has ${size ?? "no"} bytes, results.json recorded ${results.packed.bytes}. Run \`npm run embed\` and \`npm run pack\` first.`);
+      }
+    },
+  };
+}
+
+/**
+ * The model library bundles a second, larger WebAssembly build for browsers with WebGPU. The page
+ * points the library at the plain build (src/ui/embedder.ts) and never asks for the other one,
+ * so it is left out of the site.
+ */
+function dropUnusedRuntime(): Plugin {
+  return {
+    name: "drop-unused-runtime",
+    generateBundle(_options, bundle) {
+      for (const name of Object.keys(bundle)) if (/\.asyncify-.*\.wasm$/.test(name)) delete bundle[name];
     },
   };
 }
@@ -42,10 +83,13 @@ function preloadDisplayFont(): Plugin {
 
 export default defineConfig({
   base,
-  plugins: [resultsInHtml(), preloadDisplayFont()],
+  define: { __RUNTIME_BYTES__: String(runtimeBytes), __RUNTIME_WIRE_BYTES__: String(runtimeWireBytes) },
+  plugins: [resultsInHtml(), packedVectorsMatchResults(), dropUnusedRuntime(), preloadDisplayFont()],
   build: {
     target: "es2023",
     assetsInlineLimit: 0,
+    // The model library is one chunk of about 545 kB that loads only on request. The first view's script is far under the default limit.
+    chunkSizeWarningLimit: 600,
     rollupOptions: {
       input: { main: "index.html", notFound: "404.html" },
     },

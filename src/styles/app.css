@@ -95,6 +95,33 @@
   display: none;
 }
 
+/*
+  The row for the language model: the button that loads it, then the progress of the load, then the
+  switch between the methods. Each of them is one line of the same height, so nothing under the row moves.
+*/
+.method-row {
+  display: flex;
+  align-items: center;
+  gap: 0 var(--s3);
+  min-height: var(--hit);
+}
+
+.method-row p {
+  max-width: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.method-row p:empty {
+  display: none;
+}
+
+/* The method in use keeps its underline. */
+.textbtn[aria-pressed="true"] {
+  text-decoration: underline;
+  text-decoration-thickness: var(--ring);
+  text-underline-offset: 3px;
+}
+
 /* Three lines are held for the status: the longest sentence needs them on a phone. */
 .status {
   min-height: 4.5em;
