@@ -29,13 +29,14 @@ const build = RERANKER_BUILDS[buildName];
 /**
  * How far a fresh sample may be from the stored scores. Scores are logits, from about -11 to 11 on this
  * data, and the same machine gives the same bits. At full precision another processor differs in the
- * last digits only. The 8-bit build does not: on 2026-12-08 CI's AMD EPYC runner scored the sample up to
- * 0.503 away from the scores an Apple M3 Pro had stored. So for it the check also counts what matters, the
- * questions whose right paragraph lands on another rank, and the score bound is about twice that measurement.
+ * last digits only. The 8-bit build does not: on 2026-12-08 two of CI's x86 runners (an AMD EPYC and an
+ * Intel Xeon) both scored the sample up to 0.503 away from the scores an Apple M3 Pro had stored, and the
+ * right paragraph landed on another rank for 1 of the 212 questions. So for that build the check also counts
+ * what matters, the questions whose right paragraph moves, and both limits are about twice those measurements.
  */
 const LIMITS = {
   fp32: { score: 0.01, rankShare: 0 },
-  q8: { score: 1.0, rankShare: 0.1 },
+  q8: { score: 1.0, rankShare: 0.01 },
 }[buildName];
 
 type Score = (question: string, passages: readonly string[]) => Promise<Float32Array>;
