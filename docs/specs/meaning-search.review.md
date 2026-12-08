@@ -324,3 +324,90 @@ Told apart: yes, as in rounds 1 and 2. This round changes no colour, no face, no
 - **The licence notices, the two names for each method and the hand-typed figure on the button** stand as rounds 1 and 2 noted them.
 - **The path where the model stops working after it has loaded** (`fail()` in `src/ui/meaning.ts`) could still not be reached from outside.
 - Not tested: other browser engines, real phones, in-app browsers, screen readers, the host and its compression, Lighthouse, and whether a failed download of the code chunk can be tried again outside Chromium. A connection that drops in the middle of a download was made by breaking the stream, because the offline switch of the devtools protocol does not cut a download that is running.
+
+## Round 4, 2026-12-08
+
+**Verdict: PASS.** 24 of 24 checklist lines pass. 10 of 10 acceptance criteria pass. Both fixes of round 3 hold, and no new fault was found. The fix list is empty.
+
+What was reviewed: branch `2-dense-search-in-the-browser` at f126234, a merge of `main` (pull request 33, a reranker measurement) into b505e6e. The code subject is `git diff 348c368 b505e6e`: one changed condition in `src/ui/meaning.ts` and the documents brought in line with it. `git diff b505e6e f126234 -- src index.html public` adds `src/core/rerank.ts`, which nothing on the page imports, and a type in `src/results.ts`. The merge does change the built page in one way: `results/results.json` is bundled into the first-view script, and its new `rerank` block makes that script 296 bytes larger gzipped (see C1). Nothing visible changes. The page served at `http://localhost:4173/retrieval-bench/` equals, file for file, a fresh build of f126234 made in a scratch folder. The fourteen `meaning-search-*` screenshots were opened before any code. Measured in headless Chromium through Playwright, with the row read at every animation frame (its sentence, its height, the top of the status line and of the list, the element holding focus): throttled lines of 0.4 Mbit/s at 360, 390 and 1280 px, 0.5 Mbit/s at 768 px and 1.6 Mbit/s at 390 and 1280 px, all with 150 ms of latency; a host that never answers at 390 px; keyboard loads at 360 px and at 1280 px with reduced motion. The model was downloaded for real in each. The model's host was slow to connect during this session (one plain request took 35 s to connect, another 77 s in all), which lengthened the gap before the weights started on every throttled line; the row's behaviour in that gap is part of what is graded. Lighthouse 13.7.0 was run twice on the served build, and the three reports from this morning were read. `npm test` (118 tests) and `npm run typecheck` pass. Not done: an automated accessibility scan, a screen reader, other browser engines, real phones, the host. No GitHub page was opened.
+
+### Round 3 fixes
+
+| # | What it asked for | Result | Evidence |
+| --- | --- | --- | --- |
+| 1 | Say that the connection is slow whenever one sentence has stood for eight seconds | Fixed | `src/ui/meaning.ts` now returns before `watch()` when a report does not move the figure, so the eight seconds run from the last change on screen. At 0.4 Mbit/s, the speed at which round 3 saw 11 to 15 s of silence, three runs (360, 390 and 1280 px) gave the same picture: "Loading the language model, 0%." for 7.95 to 7.96 s, then "Still loading. A slow connection can take a while." for 2.5 s until 1% arrived, every figure from 1% to 16% for 5.5 to 6.5 s each, "16%." for 8.00 s, then the slow sentence for as long as the weights had not started (102 s, 102 s and 157 s here), then every figure from 17% to 97% for 4.9 to 5.5 s each, until the 700 s cap of the run at 390 px. At 0.5 Mbit/s at 768 px: 0% for 7.93 s, the slow sentence 0.48 s, 16% for 8.00 s, the slow sentence 21.7 s, then the count on to 39% at the cap. At 1.6 Mbit/s at 390 and 1280 px the slow sentence never showed; the longest still sentence was "16%." at 5.69 s, all 100 figures came in order, "Starting the language model." stood 0.21 s at 390 px and 0.23 s at 1280 px, and the switch appeared at 142.9 s. With the model's host holding every request, the slow sentence came at 8.00 s after 16% and stood to the end of the run. In no run did any sentence but the slow one stand longer than 8.00 s, and the figure never fell. The spec's phone section, its list for the row, its table of states, criterion 4 and DESIGN.md now say the same thing ("has not changed for eight seconds"), and the comment on `STALLED_MS` says it too. |
+| 2 | Run Lighthouse on this build and record the score | Fixed | Mobile performance 100 in all five runs: the three of this morning (`daily-build/log/2026-12-08/lighthouse/pr30-run1.json` to `run3.json`, 05:48 to 05:49 UTC) and two of mine at 06:00 UTC. All are Lighthouse 13.7.0, mobile form factor, simulated throttling, 412 px screen, no run warnings. First and largest paint 0.8 s, speed index 0.8 s, layout shift 0, blocking time 10 to 70 ms. The reports of this morning were taken against the same served URL after `dist/` was built at 11:11 IST, and the served `dist/` equals a fresh build of f126234. |
+
+### Checklist
+
+| Item | Result | Evidence |
+| --- | --- | --- |
+| A1 Rules 1 to 45 | PASS | No breach. The code change is one condition and two comments. The changed lines of the documents and the source hold no em dash, en dash or emoji (grepped), no buzzword, no colour, no style. The computed styles graded in round 3 come from CSS that this round does not touch (`main-f6pHXDW3.css` is the same file name and content in the builds of b505e6e and f126234). |
+| A2 Colours are tokens | PASS | No style changed since round 3, which measured every painted colour at six widths as `--page`, `--dark`, `--accent` or the two derived tones. The ring on the load button computes to `2px solid rgb(255, 214, 10)`, the accent. |
+| A3 Type | PASS | No type changed. The same three font files ship (Cormorant Garamond 600, IBM Plex Sans 400 and 600). The slow sentence is the row's 14 px sentence, as shown in `meaning-search-stalled-390.jpg`. |
+| A4 Copy | PASS | The only new words a visitor can see are none: the slow sentence existed before and now appears when the spec says. The documents now agree with each other and with the build. The README's count of requests was corrected to 13, which round 3 measured. |
+| A5 Real content | PASS | Unchanged since round 3, which reproduced the page's values in Node. With the model ready the status line read "Ranked 2,067 paragraphs by meaning in 29 ms. Test question 3,854: the right paragraph came back first." at 360 and 1280 px. |
+| B1 Screenshots at both widths | PASS | Fourteen files, eight at 390 px, five at 1280 px, one at 360 px, opened first. `meaning-search-stalled-390.jpg` shows the slow sentence in the 44 px row, which is the state this round changed. |
+| B2 Phone layout and tap targets | PASS | No layout change. At 360 and 390 px the row stayed 44.00 px at every frame of every load, and the controls are those round 3 measured, none under 44 px. |
+| B3 In-app browsers | PASS | No change to links or storage. |
+| B4 Viewport units | PASS | No viewport unit added. |
+| C1 Script budget | PASS | First-view script 21,110 bytes gzipped at level 9. A build of `main` at 6ce0528 gives 18,763, so the change adds 2,347 bytes against the 3 KB line, and the total is under 25 KB. The merge itself moved the script from 20,814 to 21,110, because the bundled results file now carries the reranker's block; the base grew by the same block. |
+| C2 Images | PASS | No image added; the page has none. |
+| C3 What animates | PASS | `document.getAnimations()` is empty after the load at 360 px, and at 1280 px with reduced motion. |
+| C4 Mobile performance score | PASS | Lighthouse 13.7.0 mobile performance 100, five runs out of five, first and largest paint 0.8 s, layout shift 0, blocking time 10 to 70 ms. |
+| D1 Nothing hidden at rest | PASS | No style or observer added. |
+| D2 Reduced motion | PASS | With reduced motion at 1280 px the keyboard load ran to the switch with no animation and focus as with motion on. |
+| D3 States | PASS | Loading, slow network and success read as written at every speed tried, and the host that never answers gets the slow sentence at 8.00 s. Empty, error, offline and no results are untouched by a change that only affects when the slow sentence is shown, and passed in round 3. |
+| D4 Hover and press | PASS | No style changed. |
+| E1 Interface audit | PASS | The finding of round 3 is closed: the timer and every document now say one thing. No new finding in the diff. |
+| E2 Design critique at 390 px | PASS | The open finding of round 3 is closed. The critique is below. |
+| E3 Accessibility | PASS | Tab 6 reaches the load button at 360 and 1280 px, with the accent ring. After Enter the element holding focus, read at every frame, was the row and then the Meaning button, never the page. The slow sentence is written into the status region once per stall, and the percentage stays hidden from screen readers. |
+| E4 Security of writes | PASS | Nothing new writes anything. |
+| F1 Acceptance criteria | PASS | All ten pass, below. |
+| F2 No leftovers | PASS | The changed lines hold no to-do note, placeholder or disabled code. |
+| G Site essentials | PASS | Untouched since round 3 and still served. |
+
+### Acceptance criteria
+
+| # | Criterion | Result | Evidence |
+| --- | --- | --- | --- |
+| 1 | No breach of rules 1 to 45, and no new colour, family or weight | PASS | See A1 to A3. |
+| 2 | Before the tap, the page requests nothing from huggingface.co, no `.wasm` file and no vector file | PASS | The first view is the build round 3 graded plus 296 bytes of results data in the same script. The code that loads the model is still the separate `engine-` chunk, imported only inside `load()`. Lighthouse's first view made 9 requests, all to this site (the page, its script, style sheet, three fonts, manifest, icon and `data/corpus.json`), none for the `engine-` chunk, the `.wasm` file, the vectors or the model's host. |
+| 3 | The figure on the button is the measured transfer of everything the tap downloads | PASS | At 1.6 Mbit/s the devtools protocol counted 27,776,995 and 27,769,432 bytes for the whole press, about 28 MB. The button says 28 MB. |
+| 4 | The row is 44 px tall in every state, the status line and the list do not move, and no sentence but the slow one stands still for more than eight seconds | PASS | 44.00 px at every frame at 360, 390, 768 and 1280 px. Status line and list held one position each per width (for example 651.34 and 730.34 px at 390, 249.00 and 328.00 at 1280). Longest non-slow sentence 8.00 s at 0.4 and 0.5 Mbit/s and 5.69 s at 1.6 Mbit/s. |
+| 5 | Each of the three buttons ranks the question and marks itself | PASS | Unchanged code path. After the load `aria-pressed` was true on Meaning alone and the test question's right paragraph came back first. |
+| 6 | "How it works" names the method and shows real values | PASS | Unchanged since round 3. |
+| 7 | Every state in the table can be reached and reads as written | PASS | The slow network row now reads as written: the slow sentence shows when the percentage has stood eight seconds and the figure returns when it changes, both on a slow line and with a host that never answers. The other rows passed in round 3 and this change does not reach them. |
+| 8 | Keyboard only: reachable, ring shown, focus never lost | PASS | See E3. |
+| 9 | At 360 px no sideways scroll and every control at least 44 by 44 px | PASS | No layout change; the row held 44.00 px at 360 px through the whole load. |
+| 10 | Every number in the proof paragraph equals `results/results.json` | PASS | The merge only added keys to the results file; no existing line was removed or changed. |
+
+### Design critique, 390 px
+
+What the fix bought. On a slow line the row now talks at the two moments a visitor is most unsure. At 0.4 Mbit/s it says the connection is slow 8 s after the press, gives the count back the moment it moves, and says it again when the weights are slow to start. On a line of 1.6 Mbit/s it never says it at all, so the sentence keeps its meaning: it appears only when the count has really stopped.
+
+What still weakens it, none of it a failure:
+
+- On a very slow line the slow sentence can stand for minutes while the weights have not started (157 s in one run here, on a day the model's host was slow to connect). It is true the whole time, but the row offers no way out, as rounds 1 to 3 noted.
+- On a fast line the count rests at 16% for about 1.5 s on every load. When the model's host is slow to answer, as it was today, the slow sentence comes at 8 s, as designed.
+- The load button is still a text button with no underline at rest, the only door to this feature. Left to the owner, as before.
+- The row moves the list down by 60 px, and at 360 by 740 the paper block starts under the fold. Noted, since the spec puts the row there.
+- In the failed state the 14 px sentence and the 16 px "Try again" are centred, not on one baseline. Noted, as before.
+
+Told apart: yes. Beside the five sibling first screens in `looks/board.png` (pale green, buff, salmon, bone with bordeaux, ivory), this is still the only one that opens dark, the only one with a yellow accent, the only Garamond, and the only one that opens on a search box with a paper block as its answer. This round changes no colour, face, shape or layout.
+
+Refined: yes. The headline is Cormorant Garamond 600 in three calm lines with fine strokes, and reads as a book face. Everything else is IBM Plex Sans at 400 and 600; the slow sentence is 14 px at 400. Nothing reads as blocky or like a game. The full-width yellow Search block on a phone is still the heaviest shape on the first screen, as in every round.
+
+### Fix list
+
+None.
+
+### Notes that are not failures
+
+- **The merge did change the built page, invisibly.** The brief said pull request 33 added no page change. The results file is bundled whole into the first-view script, so the reranker's block (model, revision, scores, latency) now ships to every visitor, 721 bytes raw and 296 gzipped, unused by the page. Within budget. Importing only the keys the page reads would keep later measurements out of the first view.
+- **"Starting the language model." is outside the eight-second timer.** The timer is cleared when the last byte arrives, so a phone that takes more than eight seconds to start the model would hold that sentence longer than criterion 4 allows. Measured here: 0.21 s, and 2.73 s with the processor slowed four times in round 3.
+- **The slow sentence can show for a moment and give way.** At 0.5 Mbit/s it stood 0.48 s before 1% arrived. That is what the spec says, and it is not a flicker.
+- **The 0.4 Mbit/s run at 390 px stopped at 97%** when its 700 s limit came; the end of the load (98%, 99%, starting, the switch) was seen at 1.6 Mbit/s.
+- **The README still says the page ranks "exactly" as measured**, which round 3 found true to about a point. Carried over.
+- **The licence notices, the two names for each method, the hand-typed 28 MB, the press on a host that does not compress `.wasm`, and the four requests to the model repository's main branch** stand as earlier rounds noted them.
+- Not tested: other browser engines, real phones, in-app browsers, screen readers, the host.
