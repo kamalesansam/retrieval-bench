@@ -284,3 +284,92 @@ PASS. Unchanged since round 2: Cormorant Garamond 600 for the voice, Plex Sans f
 - The sweep found overflow below 342 px (21 px at 320 px). That is outside the tested widths and the 360 px floor.
 - Round 2's notes stand: "Reread , loading" has a space before the comma, the status line prints "3805 ms" without a separator, `#reread` does not set `tabular-nums` (Plex digits are tabular already), a reread blocks the thread for seconds, and a finished load switches to Reread even if the visitor moved away.
 - The spec's acceptance criterion 4 lists 360, 390, 768 and 1280 px, while DESIGN.md's tested widths include 430 and 1024. The criterion still passes at all of them.
+
+## Round 4, 2026-12-09
+
+Reviewer: a fresh agent, not the builder and not the round 1, 2 or 3 reviewer. Branch `3-reread-in-browser` (pull request 36), commit cb99b7c, on the built page at http://localhost:4173/retrieval-bench/. The served script is `main-9ZP4-JCW.js`, and it carries the new `wbr` code from `settingSpan`, so `dist/` matches the commit. Tested with my own Python Playwright scripts in Chromium. The screenshots `reread-metrics-360.jpg`, `-960.jpg` and `-1280.jpg` were opened before any code.
+
+What I relied on: `git diff 4c3199c cb99b7c` changes `settingSpan` in `src/ui/scores.ts` (a setting of three or more hyphen parts becomes nowrap pieces joined by `<wbr>`, the last two parts kept as one piece), one CSS comment, one line of DESIGN.md, one paragraph of the spec, this file and two screenshots. Nothing touches loading, the switch, the states, focus or the network, so the download, state, keyboard and network results of rounds 1 to 3 stand and were not repeated. I re-ran: the header sweep at every even width from 340 to 1440 px with the metrics open, sideways scroll, the switch at 360 px after a real load of search by meaning, the table and the proof paragraphs against `results/results.json`, `npm test`, `tsc --noEmit`, and the first-view script size.
+
+### The header breaks, measured
+
+Every header cell was read line by line from per-character rects, at every even width from 340 to 1440 px (fonts loaded: Cormorant Garamond 600, IBM Plex Sans 400 and 600).
+
+| Width | Dense's setting | Header row | Sideways scroll |
+|---|---|---|---|
+| 340 px | all- / MiniLM- / L6-v2 | 103 px | 1 px (below the 360 px floor) |
+| 342 to 392 px | all- / MiniLM- / L6-v2 | 103 px | none |
+| 394 to 456 px | all-MiniLM- / L6-v2 | 83 px | none |
+| 458 to 958 px | whole | 64 px | none |
+| 960 to 982 px | all-MiniLM- / L6-v2 | 83 px | none |
+| 984 to 1440 px | whole | 64 px | none |
+
+No line at any width is "v2", "6-v2", "L6-" or "ms-". The other headers read "BM25 / k1 0.9, / b 0.75" (or one settings line from 458 px), "Hybrid / k 2" and "Reranked / top 20", and their settings never break inside. The table is exactly as wide as its box at every width from 342 px; at 340 px the table pushes the page 1 px wide. The rule in `src/styles/app.css`, DESIGN.md section 2 and the spec's Proof paragraph ("twice at 342 to 392 px, once at 394 to 456 px and at 960 to 982 px, whole everywhere else") matches this sweep at every one of the 551 widths. The three screenshots show the same: "all- / MiniLM- / L6-v2" at 360, "all-MiniLM- / L6-v2" at 960, whole at 1280.
+
+### Checklist
+
+**A. Design**
+- A1. PASS. The round 4 diff adds a `wbr` element and nowrap spans, no style values. No rule from 1 to 45 is broken: no em dash, emoji or TODO in the added lines (grepped), no new colour, shadow, radius or icon.
+- A2. PASS. No colour value changed in the diff.
+- A3. PASS. Fonts loaded are Cormorant Garamond 600 and IBM Plex Sans 400 and 600 only. The table figures are unchanged and set in tabular digits.
+- A4. PASS. The two proof paragraphs read 87.3%, 75.6%, 5,810, 86.0%, 73.3%, 23 MB, 91 MB, 2.6%, 213 ms and "Apple M3 Pro", matching `rerank.metrics` recall@1 0.8732, hybrid 0.7564, `rerank.heldOut` (5,810 questions, 0.8596), hybrid held out 0.7329, 23,143,499 and 90,992,115 bytes, 278 of 10,570 moved and 213 ms p50. All 24 figures of the table equal `methods[*].metrics` and `rerank.metrics` rounded to three places (0 mismatches, checked by script).
+- A5. PASS. Relied on rounds 2 and 3; the ranking code did not change.
+
+**B. Phone first**
+- B1. PASS. `reread-metrics-360.jpg`, `-390.jpg`, `-960.jpg` (new) and `-1280.jpg` (re-shot) are present and show the header as served.
+- B2. PASS. At 360 px with the metrics open, `scrollWidth - innerWidth` is 0, before and after loading search by meaning; the table is 328 px in a 328 px box. The switch buttons are 44 px tall, "Both" 44 by 44.
+- B3. PASS. No change since round 2: https links only, no `localStorage`.
+- B4. PASS. No viewport units added, nothing animates.
+
+**C. Performance**
+- C1. PASS. The first-view `main` script is 22,377 bytes at `gzip -9`, 46 more than in rounds 2 and 3, so 1,108 bytes over `main`'s 21,269, within the 2 KB line. No new request before the press.
+- C2. PASS (does not apply). No image added to the page.
+- C3. PASS. Nothing moves.
+- C4. PASS. The builder's mobile runs in `daily-build/log/2026-12-09/lighthouse/` scored 96, 100 and 100 on 322b362. Since then only header markup inside a closed disclosure and 46 gzipped bytes changed. Not re-run, as briefed.
+
+**D. Motion and states**
+- D1. PASS. Visible at rest; the switch row stays hidden until search by meaning is ready.
+- D2. PASS. No motion.
+- D3. PASS. Relied on round 2's run of every state; cb99b7c changes no state code.
+- D4. PASS. No new hover state.
+
+**E. Quality gates**
+- E1. PASS. `npm test` passes 122 of 122 and `tsc --noEmit` is clean.
+- E2. PASS. Round 3's fix item is done by its second, preferred route: "L6-v2" is one nowrap piece, so no line is ever "v2" alone, and the rule was re-written from a full sweep. My own sweep of 340 to 1440 px matches the stated ranges exactly in all three files. The header is two or three tidy lines where it breaks and whole elsewhere.
+- E3. PASS. The `wbr` and spans add no text: each header's text is unchanged ("Dense all-MiniLM-L6-v2"). Focus and the switch are unchanged since round 2.
+- E4. PASS. Nothing writes data.
+
+**F. Done means**
+- F1. PASS. All 10 acceptance criteria below pass.
+- F2. PASS. No TODOs, placeholders or commented-out code; the comments now say what the page does.
+
+### Acceptance criteria
+
+1. PASS. No breach of rules 1 to 45, no new colour, family or weight (A1 to A3).
+2. PASS. Relied on rounds 1 and 2 (nothing matching `ms-marco` or `reranker-` before the press); no loading code changed.
+3. PASS. Relied on round 2 (23,361,739 bytes on the press); the button still reads "Reread, 23 MB".
+4. PASS. At 360 px, after a real load of search by meaning, the four buttons sit on one 44 px line (top 378 px for all four) with each label put in: "Reread, 23 MB" (right edge 341 px), "Reread, 99%" (328), "Reread, 100%" (338), "Reread, slow" (329) and "Reread" (285). Other widths and the no-shift samples: round 2, unchanged.
+5. PASS. Relied on round 2; no ranking code changed.
+6. PASS. Relied on round 2; no change to the steps.
+7. PASS. Table, curve and legend come from `results.rerank`, and every figure matches (A4).
+8. PASS. Relied on round 2 (D3).
+9. PASS. Relied on round 2 (E3).
+10. PASS. No sideways scroll at 360 px with the metrics open (B2); every control at least 44 by 44 px.
+
+### Told apart
+
+PASS. Beside the five sketches on `looks/board.png` (pale green Caslon form, buff Baskerville sheet, salmon news-serif chart, bone and bordeaux didone book, ivory flared-Roman slip), this is still the only charcoal hero with a yellow accent and a display Garamond. The change is where one header line breaks.
+
+### Refined
+
+PASS. The voice is Cormorant Garamond 600, the fittings Plex Sans. The header now breaks only between whole name parts, which reads cleaner than round 3's lone "v2". Nothing is heavy, condensed or blocky.
+
+### Verdict: PASS
+
+35 of 35 lines pass.
+
+### Noted, not failed
+
+- At 340 px, below the 360 px floor, the table pushes the page 1 px wide. DESIGN.md says it overflows below the floor; it first does at 340 px.
+- Round 2's notes stand: "Reread , loading" has a space before the comma, the status line prints "3805 ms" without a separator, `#reread` does not set `tabular-nums` (Plex digits are tabular already), a reread blocks the thread for seconds, and a finished load switches to Reread even if the visitor moved away.
+- The spec's acceptance criterion 4 lists 360, 390, 768 and 1280 px, while DESIGN.md's tested widths include 430 and 1024 (round 3 note).
