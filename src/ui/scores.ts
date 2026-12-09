@@ -22,8 +22,13 @@ interface Column {
 function columns(results: Results): Column[] {
   const { rerank } = results;
   const methods = results.methods.map((method) => ({ label: method.label, settings: methodSettings(method), metrics: method.metrics }));
-  const name = rerank.model.id.slice(rerank.model.id.lastIndexOf("/") + 1);
-  return [...methods, { label: "Reranked", settings: [`top ${rerank.depth}`, name], metrics: rerank.metrics }];
+  // The reranker's name is long, and the paragraph under the table gives it; the column names what it reorders.
+  return [...methods, { label: "Reranked", settings: [`top ${rerank.depth}`], metrics: rerank.metrics }];
+}
+
+/** One setting. A model's name may break at its hyphens, which it does only on a phone, where four columns share 328 px. */
+function settingSpan(text: string): HTMLSpanElement {
+  return make("span", text.includes("-") ? "name" : undefined, text);
 }
 
 /** The full metrics table and the recall curve, drawn the first time their disclosure opens. */
@@ -46,8 +51,7 @@ export function mountScores(results: Results): void {
       const { settings } = column;
       if (settings.length) {
         const line = make("span", "settings");
-        // A model's name may break at its hyphens, so four columns fit at 360 px. Every other setting stays whole.
-        settings.forEach((setting, i) => line.append(make("span", setting.includes("-") ? "name" : undefined, i < settings.length - 1 ? `${setting},` : setting), " "));
+        settings.forEach((setting, i) => line.append(settingSpan(i < settings.length - 1 ? `${setting},` : setting), " "));
         th.append(" ", line);
       }
       head.append(th);
