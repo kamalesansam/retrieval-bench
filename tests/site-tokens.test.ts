@@ -31,7 +31,7 @@ function results(recall5: number, denseCurve = [0.5, 0.6], hybridRecall: Record<
         label: "Hybrid",
         params: { k: 2 },
         metrics: { queries: 6, recall: hybridRecall, mrr10: 0, ndcg10: 0, curve: [0.7, 0.9] },
-        heldOut: part(0.9721),
+        heldOut: { ...part(0.9721), recall: { "1": 0.733, "10": 0.9721 } },
         ranks: "111120",
       },
     ],
@@ -50,23 +50,24 @@ function results(recall5: number, denseCurve = [0.5, 0.6], hybridRecall: Record<
       hybrid: { metrics: part(0.9742), heldOut: part(0.9714), moved: 585 },
     },
     rerank: {
-      model: { id: "org/reranker", revision: "def", dtype: "fp32", bytes: 1 },
+      model: { id: "org/reranker", revision: "def", dtype: "fp32", bytes: 90_992_115 },
       depth: 20,
-      metrics: part(0.9),
-      heldOut: part(0.9),
+      metrics: { ...part(0.98), recall: { "1": 0.8732, "10": 0.98 } },
+      heldOut: { ...part(0.98), recall: { "1": 0.8602, "10": 0.98 } },
       up: 0,
       down: 0,
       latency: { p50Ms: 1, p95Ms: 2, questions: 6, machine: "m" },
+      ranks: "111111",
     },
     rerankQ8: {
-      model: { id: "org/reranker", revision: "def", dtype: "q8", bytes: 1 },
+      model: { id: "org/reranker", revision: "def", dtype: "q8", bytes: 23_143_499 },
       depth: 20,
       metrics: part(0.9),
       heldOut: part(0.9),
       up: 0,
       down: 0,
-      moved: 0,
-      latency: { p50Ms: 1, p95Ms: 2, questions: 6, machine: "m" },
+      moved: 278,
+      latency: { p50Ms: 213, p95Ms: 439, questions: 6, machine: "Apple M3 Pro, 11 threads, darwin arm64, Node 26.14.0" },
     },
     ablations: [],
     featured: {
@@ -124,6 +125,14 @@ describe("siteTokens", () => {
       liveDenseMoved: "13.1%",
       liveHybridMoved: "5.5%",
       rrfK: "2",
+      rerankR1: "87.3%",
+      hybridR1: "75.0%",
+      heldOutRerankR1: "86.0%",
+      heldOutHybridR1: "73.3%",
+      liveRerankMb: "23",
+      fullRerankMb: "91",
+      liveRerankMoved: "2.6%",
+      rerankP50: "213",
     });
   });
 
@@ -168,6 +177,26 @@ describe("siteTokens and the search as the page runs it", () => {
     const hybrid = other.methods.find((m) => m.id === "hybrid");
     if (hybrid) hybrid.params = {};
     expect(() => siteTokens(other)).toThrow(/fusion constant/);
+  });
+});
+
+describe("siteTokens and the second read", () => {
+  it("fails the build when Reranked stops putting the right paragraph first more often than Hybrid", () => {
+    const other = results(0.9102);
+    other.rerank.heldOut.recall["1"] = 0.7;
+    expect(() => siteTokens(other)).toThrow(/Reranked puts the right paragraph first/);
+  });
+
+  it("fails the build when the reranker changes the top-twenty figure", () => {
+    const other = results(0.9102);
+    other.rerank.metrics.recall["20"] = 0.99;
+    expect(() => siteTokens(other)).toThrow(/top-twenty figure/);
+  });
+
+  it("fails the build when the reread was timed on another machine than the page names", () => {
+    const other = results(0.9102);
+    other.rerankQ8.latency.machine = "Intel Xeon, 4 threads";
+    expect(() => siteTokens(other)).toThrow(/Apple M3 Pro/);
   });
 });
 

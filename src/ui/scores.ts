@@ -12,8 +12,39 @@ const ROWS: Array<[string, (metrics: Summary) => number | undefined]> = [
   ["nDCG@10", (m) => m.ndcg10],
 ];
 
+interface Column {
+  label: string;
+  settings: string[];
+  metrics: Summary;
+}
+
+/** The three methods, then Hybrid's top 20 read again by the cross-encoder. */
+function columns(results: Results): Column[] {
+  const { rerank } = results;
+  const methods = results.methods.map((method) => ({ label: method.label, settings: methodSettings(method), metrics: method.metrics }));
+  // The reranker's name is long, and the paragraph under the table gives it; the column names what it reorders.
+  return [...methods, { label: "Reranked", settings: [`top ${rerank.depth}`], metrics: rerank.metrics }];
+}
+
+/**
+ * One setting, kept whole. A model's name ("all-MiniLM-L6-v2") may break after its hyphens when its
+ * column has no room, but its last two parts ("L6-v2") stay together, so a version never stands alone.
+ */
+function settingSpan(text: string): HTMLSpanElement {
+  const parts = text.split("-");
+  if (parts.length < 3) return make("span", undefined, text);
+  const pieces = [...parts.slice(0, -2).map((part) => `${part}-`), parts.slice(-2).join("-")];
+  const name = make("span", "name");
+  pieces.forEach((piece, i) => {
+    if (i > 0) name.append(make("wbr"));
+    name.append(make("span", undefined, piece));
+  });
+  return name;
+}
+
 /** The full metrics table and the recall curve, drawn the first time their disclosure opens. */
 export function mountScores(results: Results): void {
+  const all = columns(results);
   const details = byId<HTMLDetailsElement>("metrics");
   const table = byId<HTMLTableElement>("scores");
   const box = byId<HTMLDivElement>("chart");
@@ -24,14 +55,14 @@ export function mountScores(results: Results): void {
     const corner = make("th", undefined, "Metric");
     corner.scope = "col";
     head.append(corner);
-    for (const method of results.methods) {
+    for (const column of all) {
       // The name on one line and the settings under it, each setting kept whole, so a narrow column breaks between them.
-      const th = make("th", undefined, method.label);
+      const th = make("th", undefined, column.label);
       th.scope = "col";
-      const settings = methodSettings(method);
+      const { settings } = column;
       if (settings.length) {
         const line = make("span", "settings");
-        settings.forEach((setting, i) => line.append(make("span", undefined, i < settings.length - 1 ? `${setting},` : setting), " "));
+        settings.forEach((setting, i) => line.append(settingSpan(i < settings.length - 1 ? `${setting},` : setting), " "));
         th.append(" ", line);
       }
       head.append(th);
@@ -43,14 +74,14 @@ export function mountScores(results: Results): void {
         const th = make("th", undefined, label);
         th.scope = "row";
         tr.append(th);
-        for (const method of results.methods) tr.append(make("td", "num", (pick(method.metrics) ?? 0).toFixed(3)));
+        for (const column of all) tr.append(make("td", "num", (pick(column.metrics) ?? 0).toFixed(3)));
         return tr;
       }),
     );
   }
 
   function watchChart(): void {
-    const series = results.methods.map(({ label, metrics }) => ({ label, curve: metrics.curve }));
+    const series = all.map(({ label, metrics }) => ({ label, curve: metrics.curve }));
     if (series.length === 0) return;
     byId<HTMLUListElement>("chart-legend").replaceChildren(
       ...series.map(({ label }, i) => {

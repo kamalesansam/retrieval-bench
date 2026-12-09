@@ -73,8 +73,8 @@ export const RERANKER_BUILDS = {
 
 export type RerankerBuild = (typeof RERANKER_BUILDS)[keyof typeof RERANKER_BUILDS];
 
-/** How many of Hybrid's passages the cross-encoder reorders, per question. */
-export const RERANK_DEPTH = 20;
+/** How many of Hybrid's passages the cross-encoder reorders, per question. The page uses the same constant. */
+export { RERANK_DEPTH } from "../src/core/rerank.ts";
 
 /**
  * Every run of scripts/rerank.ts scores every 50th question again, 212 in all, even when the committed

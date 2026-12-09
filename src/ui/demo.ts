@@ -3,6 +3,7 @@ import type { Corpus, Question } from "../core/corpus.ts";
 import { explain, type Explanation } from "../core/explain.ts";
 import { reciprocalRankFusion, RRF_DEPTH, RRF_K } from "../core/fusion.ts";
 import { decodeRank, outcome } from "../core/outcomes.ts";
+import { rerank, RERANK_DEPTH } from "../core/rerank.ts";
 import { snippetFrom } from "../core/snippet.ts";
 import { tokenize } from "../core/tokenize.ts";
 import type { Results } from "../results.ts";
@@ -19,6 +20,8 @@ const TYPE_MS = 45;
 const DEBOUNCE_MS = 150;
 /** The language model reads a question on the page's own thread, so it runs at most this often while the visitor types. */
 const MODEL_MS = 300;
+/** The second model reads 20 paragraphs per question, so while the visitor types it waits for this much quiet. */
+const REREAD_MS = 500;
 /** How many of the question's numbers "How it works" prints. */
 const SAMPLE = 6;
 /** How long the box has to be quiet before a half-typed question is told it matches nothing. */
@@ -46,6 +49,18 @@ export interface MeaningReport {
   /** Where the best paragraph of the merged list stands in each list, or 0 when it is outside the part that was merged. */
   keywordRank: number;
   meaningRank: number;
+  /** What the second read did, when the method in use is Reread. */
+  reread: RereadReport | null;
+}
+
+export interface RereadReport {
+  /** The lowest and the highest of the second model's scores for the 20 paragraphs. */
+  lowest: number;
+  highest: number;
+  /** Article title of the merged ranking's first paragraph, before the second read. */
+  beforeTitle: string | null;
+  /** Where the paragraph the second read put first stood in the merged ranking, counted from 1. */
+  beforeRank: number;
 }
 
 export interface SearchReport {
@@ -100,7 +115,7 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
 
   const passages = int.format(results.dataset.passages);
   const questionCount = int.format(results.dataset.questions);
-  const WAYS: Record<MethodId, string> = { bm25: "", dense: " by meaning", hybrid: " both ways" };
+  const WAYS: Record<MethodId, string> = { bm25: "", dense: " by meaning", hybrid: " both ways", rerank: " both ways and reread the top 20" };
 
   let corpus: Corpus | null = null;
   let index: Bm25Index | null = null;
@@ -116,7 +131,11 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
   /** Counts the searches, so a ranking that waited for the language model can tell that a newer one has started. */
   let searches = 0;
 
-  const meaning = mountMeaning(results, () => void search());
+  const meaning = mountMeaning(
+    results,
+    () => void search(),
+    (sentence) => setStatus(sentence),
+  );
 
   const setStatus = (...parts: Array<string | Node>) => status.replaceChildren(...parts);
 
@@ -189,11 +208,13 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
       return;
     }
     const engine = meaning.engine();
-    const method = engine ? meaning.method() : "bm25";
+    const reranker = meaning.reranker();
+    const chosen = engine ? meaning.method() : "bm25";
+    const method = chosen === "rerank" && !reranker ? "hybrid" : chosen;
     const explanation = explain(index, query);
     const nothing: SearchReport = { query, method, explanation, hitCount: 0, elapsedMs: 0, bestTitle: null, meaning: null };
     const started = performance.now();
-    const depth = method === "hybrid" ? RRF_DEPTH : LONG;
+    const depth = method === "hybrid" || method === "rerank" ? RRF_DEPTH : LONG;
     const keyword = explanation.terms.length === 0 ? [] : index.search(query, depth);
     let hits = keyword;
     let report: MeaningReport | null = null;
@@ -210,7 +231,30 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
       if (current !== searches) return;
       const dense = engine.index.search(vector, depth);
       const lists = [keyword.map((h) => h.doc), dense.map((h) => h.doc)] as const;
-      hits = method === "dense" ? dense : reciprocalRankFusion(lists, RRF_K, LONG);
+      hits = method === "dense" ? dense : reciprocalRankFusion(lists, RRF_K, method === "rerank" ? RERANK_DEPTH : LONG);
+      let reread: RereadReport | null = null;
+      if (method === "rerank" && reranker) {
+        const merged = hits.map((h) => h.doc);
+        let scores: Float32Array;
+        try {
+          scores = await reranker(query, merged.map((doc) => corpus?.passages[doc]?.[1] ?? ""));
+        } catch {
+          if (current !== searches) return;
+          // The ranking on screen stays, and the sentence says what happened.
+          meaning.failReread();
+          return;
+        }
+        if (current !== searches) return;
+        const order = rerank(merged, scores);
+        const scoreOf = new Map(merged.map((doc, i) => [doc, scores[i]!]));
+        hits = order.map((doc) => ({ doc, score: scoreOf.get(doc) ?? 0 }));
+        reread = {
+          lowest: Math.min(...scores),
+          highest: Math.max(...scores),
+          beforeTitle: titleOf(merged[0]),
+          beforeRank: merged.indexOf(order[0] ?? -1) + 1,
+        };
+      }
       const top = hits[0]?.doc ?? -1;
       report = {
         sample: Array.from(vector.subarray(0, SAMPLE)),
@@ -221,6 +265,7 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
         keywordsUsable: explanation.terms.length > 0,
         keywordRank: lists[0].indexOf(top) + 1,
         meaningRank: lists[1].indexOf(top) + 1,
+        reread,
       };
     }
     const elapsedMs = performance.now() - started;
@@ -380,6 +425,15 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
   input.addEventListener("input", () => {
     active = null;
     long = false;
+    if (meaning.engine() && meaning.method() === "rerank" && meaning.reranker()) {
+      // The second read waits for a pause: it is too slow to run on every few keys.
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = undefined;
+        void search({ typing: true });
+      }, REREAD_MS);
+      return;
+    }
     if (!meaning.engine() || meaning.method() === "bm25") {
       clearTimeout(timer);
       timer = setTimeout(() => {
@@ -414,7 +468,7 @@ export function mountDemo(results: Results, onSearch: (report: SearchReport | nu
     const method = meaning.method();
     let misses = missed.get(method);
     if (!misses) {
-      const ranks = results.methods.find((m) => m.id === method)?.ranks ?? "";
+      const ranks = method === "rerank" ? (meaning.rerankRanks() ?? "") : (results.methods.find((m) => m.id === method)?.ranks ?? "");
       misses = Array.from(ranks, (_, i) => i).filter((i) => outcome(decodeRank(ranks, i)) === "missed");
       missed.set(method, misses);
     }

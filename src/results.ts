@@ -70,7 +70,7 @@ export interface Results {
    * Hybrid's top 20 reordered by a cross-encoder, which scores the question and each passage together.
    * `up` and `down` count the questions whose right passage ranks higher or lower than in Hybrid.
    * `latency` is the time to score one question's 20 passages, measured over every question on the
-   * machine named in it.
+   * machine named in it. `ranks` codes where each question's right passage landed, as in `methods`.
    */
   rerank: {
     model: { id: string; revision: string; dtype: string; bytes: number };
@@ -80,6 +80,7 @@ export interface Results {
     up: number;
     down: number;
     latency: { p50Ms: number; p95Ms: number; questions: number; machine: string };
+    ranks: string;
   };
   /**
    * The same rerank with the 8-bit build of the cross-encoder, a quarter of the size: the build a page can
@@ -87,7 +88,7 @@ export interface Results {
    * right passage lands on another rank than with the full-precision reranker. `latency` was measured
    * while its scores were made, on the machine named in it.
    */
-  rerankQ8: Results["rerank"] & { moved: number };
+  rerankQ8: Omit<Results["rerank"], "ranks"> & { moved: number };
   /** BM25 with one decision undone, scored on both parts, to show what each decision was worth. */
   ablations: Array<{ id: string; label: string; tune: Summary; report: Summary }>;
   /** The test question the demo runs on load. The eval fails if its passage is not ranked first. */

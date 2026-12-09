@@ -63,6 +63,7 @@
                 <button class="textbtn" type="button" data-method="bm25" aria-pressed="true">Keywords</button>
                 <button class="textbtn" type="button" data-method="dense" aria-pressed="false">Meaning</button>
                 <button class="textbtn" type="button" data-method="hybrid" aria-pressed="false">Both</button>
+                <button class="textbtn" id="reread" type="button" data-method="rerank" aria-pressed="false">Reread, 23 MB</button>
               </div>
             </div>
             <p id="status" class="status" role="status"></p>
@@ -190,6 +191,21 @@
                   {{liveDenseR10}} of them and Hybrid for {{liveHybridR10}}. Single questions move: the right paragraph
                   lands on another rank than in this table for {{liveDenseMoved}} of the questions with Dense and
                   {{liveHybridMoved}} with Hybrid.
+                </p>
+                <p class="small">
+                  Reranked reads Hybrid's top 20 again with a second language model, ms-marco-MiniLM-L-6-v2, which reads
+                  the question and each paragraph together. It puts the right paragraph first for {{rerankR1}} of the questions, against
+                  {{hybridR1}} for Hybrid. On the {{reportQuestions}} questions that had no say in any setting the
+                  figures are {{heldOutRerankR1}} and {{heldOutHybridR1}}. It cannot bring in a paragraph that Hybrid
+                  left out of its top 20, so its top-twenty figure is Hybrid's.
+                </p>
+                <p class="small">
+                  The search at the top of this page rereads with a {{liveRerankMb}} MB build of that model, where the
+                  test used {{fullRerankMb}} MB. The right paragraph lands on another rank than in this table for
+                  {{liveRerankMoved}} of the questions. Scoring one question's 20 paragraphs with it took
+                  {{rerankP50}} ms at the median on an Apple M3 Pro using all its cores, outside a browser. A web page
+                  runs it on one core, so there a reread takes seconds. The status line shows how long it takes on your
+                  device.
                 </p>
                 <p class="small">
                   Recall@k is the share of questions whose paragraph is in the top k. MRR@10 averages one over the rank
@@ -334,14 +350,44 @@
                 </p>
               </li>
             </ol>
+            <ol class="steps" id="steps-rerank" hidden>
+              <li>
+                <h3>Read the question</h3>
+                <p class="step-value" id="rerank-question" data-quoted></p>
+              </li>
+              <li>
+                <h3>Merge keywords and meaning</h3>
+                <p class="step-value" id="rerank-merged"></p>
+                <p class="small">
+                  The keyword ranking and the meaning ranking are merged by position, as under Both, and the first 20
+                  go on.
+                </p>
+              </li>
+              <li>
+                <h3>Read the question with each paragraph</h3>
+                <p class="step-value num" id="rerank-scores"></p>
+                <p class="small">
+                  A second language model reads the question and one paragraph together, as one text, and scores how
+                  well the paragraph answers it. That is closer reading than comparing two sets of numbers, and 20
+                  times the work.
+                </p>
+              </li>
+              <li>
+                <h3>Sort by the new scores</h3>
+                <p class="step-value num" id="rerank-rank"></p>
+                <p class="small">Only the order of the 20 changes. A paragraph the merged ranking left out stays out.</p>
+              </li>
+            </ol>
             <p>
               The keyword method is called BM25. Its index is written from scratch in TypeScript, with no search
-              library. Search by meaning runs the all-MiniLM-L6-v2 language model in your browser.
+              library. Search by meaning runs the all-MiniLM-L6-v2 language model in your browser. The second read
+              runs ms-marco-MiniLM-L-6-v2.
             </p>
             <div class="links">
               <a class="textbtn" href="https://github.com/kamalesansam/retrieval-bench/blob/main/src/core/bm25.ts">Read the index code</a>
               <a class="textbtn" href="https://github.com/kamalesansam/retrieval-bench/blob/main/src/core/dense.ts">Read the vector search code</a>
               <a class="textbtn" href="https://github.com/kamalesansam/retrieval-bench/blob/main/src/core/fusion.ts">Read the merge code</a>
+              <a class="textbtn" href="https://github.com/kamalesansam/retrieval-bench/blob/main/src/ui/reranker.ts">Read the reread code</a>
             </div>
           </div>
         </div>
@@ -370,13 +416,13 @@
                 <p>Keyword and meaning rankings merged into one list, scored on every test question.</p>
               </li>
               <li>
-                <a href="https://github.com/kamalesansam/retrieval-bench/issues/3">A second read</a>
-                <span class="state">Next</span>
-                <p>A stronger model re-reads the top twenty and reorders them.</p>
+                <a href="https://github.com/kamalesansam/retrieval-bench/pull/36">A second read</a>
+                <span class="state">Shipped</span>
+                <p>A second model reads the question with each of the top twenty and reorders them. It runs in your browser.</p>
               </li>
               <li>
                 <a href="https://github.com/kamalesansam/retrieval-bench/issues/4">Where it fails</a>
-                <span class="state">Planned</span>
+                <span class="state">Next</span>
                 <p>The questions every method misses, grouped by cause.</p>
               </li>
               <li>
@@ -401,13 +447,15 @@
           A project by Sam Kamalesan. Code under the MIT licence. Questions and paragraphs from SQuAD v1.1 by Rajpurkar
           and others, used under CC BY-SA 4.0. The paragraph files served here carry the same licence. The language model is
           all-MiniLM-L6-v2 by the sentence-transformers project, in the ONNX conversion by Xenova, under the Apache 2.0
-          licence.
+          licence. The reranking model is ms-marco-MiniLM-L-6-v2 by the sentence-transformers project, in the ONNX
+          conversion by Xenova, under the Apache 2.0 licence.
         </p>
         <div class="links">
           <a class="textbtn" href="https://github.com/kamalesansam">Sam Kamalesan on GitHub</a>
           <a class="textbtn" href="https://rajpurkar.github.io/SQuAD-explorer/">SQuAD v1.1</a>
           <a class="textbtn" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
           <a class="textbtn" href="https://huggingface.co/Xenova/all-MiniLM-L6-v2">all-MiniLM-L6-v2</a>
+          <a class="textbtn" href="https://huggingface.co/Xenova/ms-marco-MiniLM-L-6-v2">ms-marco-MiniLM-L-6-v2</a>
         </div>
       </div>
     </footer>

@@ -42,6 +42,17 @@ export function siteTokens(results: Results): Record<string, string> {
   if (packed.bytes * 4 !== results.dataset.passages * dense.model.dims * Float32Array.BYTES_PER_ELEMENT) {
     throw new Error('The page says the paragraph numbers are stored "in a quarter of the space", but the packed file is not a quarter of the float file. Rewrite that sentence in index.html.');
   }
+  const { rerank, rerankQ8 } = results;
+  const first = (summary: { recall: Record<string, number> }): number => summary.recall["1"] ?? 0;
+  if (first(rerank.metrics) <= first(hybrid.metrics) || first(rerank.heldOut) <= first(hybrid.heldOut)) {
+    throw new Error("The page says Reranked puts the right paragraph first more often than Hybrid, but the results no longer say so. Rewrite that paragraph in index.html.");
+  }
+  if (rerank.metrics.recall["20"] !== hybrid.metrics.recall["20"]) {
+    throw new Error("The page says Reranked's top-twenty figure is Hybrid's, but the two differ. Rewrite that sentence in index.html.");
+  }
+  if (!rerankQ8.latency.machine.startsWith("Apple M3 Pro")) {
+    throw new Error(`The page says the reread was timed on an Apple M3 Pro, but results.json names ${rerankQ8.latency.machine}. Rewrite that sentence in index.html.`);
+  }
   const rrfK = hybrid.params["k"];
   if (rrfK === undefined) throw new Error("results.json has no fusion constant for Hybrid");
   const counts = countOutcomes(method.ranks);
@@ -89,6 +100,15 @@ export function siteTokens(results: Results): Record<string, string> {
     liveDenseMoved: share(packed.dense.moved),
     liveHybridMoved: share(packed.hybrid.moved),
     rrfK: String(rrfK),
+    // The second read: the full-precision reranker in the table, the 8-bit build the page runs.
+    rerankR1: percent(first(rerank.metrics)),
+    hybridR1: percent(first(hybrid.metrics)),
+    heldOutRerankR1: percent(first(rerank.heldOut)),
+    heldOutHybridR1: percent(first(hybrid.heldOut)),
+    liveRerankMb: megabytes(rerankQ8.model.bytes),
+    fullRerankMb: megabytes(rerank.model.bytes),
+    liveRerankMoved: share(rerankQ8.moved),
+    rerankP50: int.format(rerankQ8.latency.p50Ms),
   };
 }
 
