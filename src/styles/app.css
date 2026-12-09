@@ -497,7 +497,7 @@ tbody th {
   white-space: nowrap;
 }
 
-/* A model's name may break at its hyphens when its column has no room. Measured: twice at 360 to 390 px (one break needs 345 px of a 328 px box), once at 414 to 430 px, never from 768 px up. */
+/* A model's name breaks only after a hyphen that scores.ts marks with a wbr (after "all-" and "MiniLM-"), never inside its last two parts ("L6-v2"). Measured in Chromium on 2026-12-09, every even width from 340 to 1440 px: twice at 342 to 392 px, once at 394 to 456 px and at 960 to 982 px (where the wide layout starts and the table is narrowest), whole everywhere else. */
 #scores .settings .name {
   white-space: normal;
 }

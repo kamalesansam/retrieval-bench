@@ -26,9 +26,20 @@ function columns(results: Results): Column[] {
   return [...methods, { label: "Reranked", settings: [`top ${rerank.depth}`], metrics: rerank.metrics }];
 }
 
-/** One setting. A model's name may break at its hyphens when its column has no room (see `#scores .settings .name` in app.css). */
+/**
+ * One setting, kept whole. A model's name ("all-MiniLM-L6-v2") may break after its hyphens when its
+ * column has no room, but its last two parts ("L6-v2") stay together, so a version never stands alone.
+ */
 function settingSpan(text: string): HTMLSpanElement {
-  return make("span", text.includes("-") ? "name" : undefined, text);
+  const parts = text.split("-");
+  if (parts.length < 3) return make("span", undefined, text);
+  const pieces = [...parts.slice(0, -2).map((part) => `${part}-`), parts.slice(-2).join("-")];
+  const name = make("span", "name");
+  pieces.forEach((piece, i) => {
+    if (i > 0) name.append(make("wbr"));
+    name.append(make("span", undefined, piece));
+  });
+  return name;
 }
 
 /** The full metrics table and the recall curve, drawn the first time their disclosure opens. */
