@@ -18,7 +18,7 @@ A RAG answer can only be as good as the passages handed to the model. Retrieval 
 - Merges the two rankings with reciprocal rank fusion, which uses only the position of a passage in each list.
 - Picks every setting on one half of the articles and reports each method again on the other half alone.
 - Scores every question, for each method, with recall@1, 5, 10 and 20, MRR@10 and nDCG@10.
-- Runs all three in the browser. The BM25 index is there from the start: the page runs one test question by itself, draws where each of the 10,570 questions landed, and explains every search step by step with the real word counts. Dense and hybrid search load on request: the visitor's question is embedded in the page by an 8-bit build of the same model, and a switch ranks it by keywords, by meaning or by both.
+- Runs all three in the browser. The BM25 index is there from the start: the page runs one test question by itself, draws where each of the 10,570 questions landed, and explains every search step by step with the real word counts. Dense and hybrid search load on request: the visitor's question is embedded in the page by an 8-bit build of the same model, and a switch ranks it by keywords, by meaning or by both. A fourth button, "Reread", loads the 8-bit cross-encoder on request (23 MB) and reorders the merged top 20 in the page.
 
 ## Results
 
@@ -217,6 +217,14 @@ The reranker above is 90,992,115 bytes, too much to ask a visitor to download. T
 
 **How the scores are kept.** As for the full-precision build: in [`results/rerank/`](results/rerank/) (`scores.q8.f32` and `meta.q8.json`, beside the shared candidate lists), keyed to the build and to every input. `npm run rerank:q8:check`, which CI runs, scores every 50th question again. It fails if a fresh score is more than 1.0 from the committed one, or if the right paragraph lands on another rank for more than 1% of those questions, about twice what the x86 runners showed.
 
+## The second read in the page
+
+Since [#36](https://github.com/kamalesansam/retrieval-bench/pull/36) the page reranks too. Once search by meaning is loaded, the switch under the search box has a fourth button, "Reread, 23 MB". A press downloads the 8-bit build measured above, from the same pinned commit: 23,143,499 bytes of weights and three small tokenizer and config files, 23,365,344 bytes over the wire in Chromium on 2026-12-09. The runtime is already in from search by meaning. Then the merged top 20 of the visitor's question is scored as `scripts/rerank.ts` scores it, one batch of 20 pairs, and reordered with the same function the eval uses (`src/core/rerank.ts`).
+
+It is slow in a browser. In Chromium on an Apple M3 Pro one reread of 20 paragraphs took 2.1 to 3.7 s, where Node took 213 ms at the median on the same machine. Node runs the model on all the processor's cores; a web page can use more than one core only when it is served with cross-origin isolation headers, which GitHub Pages does not send. So the page waits for 500 ms of quiet in the typing before it rereads, keeps the last ranking on screen meanwhile, and the status line says how long the reread took on the visitor's device.
+
+The metrics table and the recall curve on the page show the reranker at full precision, as they show the other methods. The page's own spec and review: [`docs/specs/reread.md`](docs/specs/reread.md) and [`docs/specs/reread.review.md`](docs/specs/reread.review.md).
+
 ## Design
 
 The demo follows [`DESIGN.md`](DESIGN.md): two neutrals and one accent, two type families, one spacing scale, a short list of things that move. The page was built from a written spec, [`docs/specs/pitch-page.md`](docs/specs/pitch-page.md), and graded by a separate review, [`docs/specs/pitch-page.review.md`](docs/specs/pitch-page.review.md). Search by meaning in the browser has its own spec and review: [`docs/specs/meaning-search.md`](docs/specs/meaning-search.md) and [`docs/specs/meaning-search.review.md`](docs/specs/meaning-search.review.md).
@@ -248,6 +256,7 @@ Needs Node 26, the current LTS (`nvm use` reads `.nvmrc`). Node runs the TypeScr
 
 ## What is next
 
-1. [#3](https://github.com/kamalesansam/retrieval-bench/issues/3) Cross-encoder reranking of the top 20 with per-query latency. Measured in the eval (above); reranking in the browser, on request, is next.
-2. [#4](https://github.com/kamalesansam/retrieval-bench/issues/4) Failure analysis of the questions every method misses.
-3. [#6](https://github.com/kamalesansam/retrieval-bench/issues/6) Embedding precision study: float32, int8 and binary vectors.
+1. [#4](https://github.com/kamalesansam/retrieval-bench/issues/4) Failure analysis of the questions every method misses.
+2. [#6](https://github.com/kamalesansam/retrieval-bench/issues/6) Embedding precision study: float32, int8 and binary vectors.
+
+Shipped: [#3](https://github.com/kamalesansam/retrieval-bench/issues/3) cross-encoder reranking of the top 20 with per-query latency, measured in the eval ([#33](https://github.com/kamalesansam/retrieval-bench/pull/33), [#35](https://github.com/kamalesansam/retrieval-bench/pull/35)) and run in the page ([#36](https://github.com/kamalesansam/retrieval-bench/pull/36)).

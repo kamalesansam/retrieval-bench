@@ -1,5 +1,8 @@
 import { decodeRank } from "./outcomes.ts";
 
+/** How many of Hybrid's passages the cross-encoder reorders, per question: in the eval and on the page. */
+export const RERANK_DEPTH = 20;
+
 /**
  * Reorders a ranking by a second model's scores, best first. Only the listed candidates move:
  * the reranker sees nothing outside them, so recall at their depth cannot change. Equal scores

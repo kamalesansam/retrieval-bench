@@ -171,7 +171,7 @@ const rerankWith = async (build: RerankerBuild) => {
   const runs = hybridRuns.map((r, i) => ({ ranked: rerank(r.ranked, stored.scores.subarray(i * RERANK_DEPTH, (i + 1) * RERANK_DEPTH)), relevant: r.relevant }));
   const scored = score(runs);
   if (scored.metrics.recall["20"] !== hybrid.metrics.recall["20"]) throw new Error("reranking changed recall@20, so it moved a passage in or out of the top 20");
-  const result: Results["rerank"] = {
+  const result: Omit<Results["rerank"], "ranks"> = {
     model: { id: RERANKER.model, revision: RERANKER.revision, dtype: build.dtype, bytes: await modelBytes(build.file, RERANKER, "rerank") },
     depth: RERANK_DEPTH,
     metrics: scored.metrics,
@@ -182,7 +182,8 @@ const rerankWith = async (build: RerankerBuild) => {
   return { result, ranks: scored.ranks };
 };
 const fullRerank = await rerankWith(RERANKER_BUILDS.fp32);
-const rerankResult = fullRerank.result;
+// The page's "Show one it misses" picks from these ranks when the visitor rereads.
+const rerankResult: Results["rerank"] = { ...fullRerank.result, ranks: fullRerank.ranks };
 // The same with the 8-bit build, the one a page can load. \`moved\` counts the questions whose right passage
 // lands on another rank than with the full-precision reranker.
 const smallRerank = await rerankWith(RERANKER_BUILDS.q8);

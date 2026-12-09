@@ -1,5 +1,5 @@
 import { RRF_DEPTH } from "../core/fusion.ts";
-import type { MeaningReport, SearchReport } from "./demo.ts";
+import type { MeaningReport, RereadReport, SearchReport } from "./demo.ts";
 import { percent } from "../site-tokens.ts";
 import { byId, int, make, quoted } from "./dom.ts";
 import type { MethodId } from "./meaning.ts";
@@ -12,6 +12,7 @@ const SHOWING: Record<MethodId, string> = {
   bm25: "These steps show the keyword search.",
   dense: "These steps show search by meaning.",
   hybrid: "These steps show the two rankings merged.",
+  rerank: "These steps show the merged ranking read a second time.",
 };
 
 /**
@@ -32,6 +33,7 @@ export function mountSteps(): (report: SearchReport | null) => void {
     bm25: steps,
     dense: byId<HTMLOListElement>("steps-dense"),
     hybrid: byId<HTMLOListElement>("steps-hybrid"),
+    rerank: byId<HTMLOListElement>("steps-rerank"),
   };
   const text = (id: string, value: string): void => {
     byId<HTMLParagraphElement>(id).textContent = value;
@@ -65,6 +67,15 @@ export function mountSteps(): (report: SearchReport | null) => void {
     text("hybrid-rank", `Best match: ${bestTitle ?? ""}. ${merged}`);
   }
 
+  /** The second read: the merged list it started from, the range of its scores, and where its first paragraph stood before. */
+  function showReread(query: string, bestTitle: string | null, r: RereadReport): void {
+    text("rerank-question", query);
+    text("rerank-merged", `Best match before the second read: ${r.beforeTitle ?? ""}.`);
+    text("rerank-scores", `Scores from ${r.lowest.toFixed(1)} to ${r.highest.toFixed(1)}.`);
+    const before = r.beforeRank === 1 ? "It was first before the second read too." : `It was number ${r.beforeRank} before the second read.`;
+    text("rerank-rank", `Best match: ${bestTitle ?? ""}. ${before}`);
+  }
+
   /** One row of step 3: the word, how many paragraphs have it, and a bar for its weight. */
   function weightRow(term: string, df: number, share: number): HTMLTableRowElement {
     const tr = make("tr");
@@ -89,6 +100,7 @@ export function mountSteps(): (report: SearchReport | null) => void {
     if (!report) return;
     if (report.meaning) {
       if (report.method === "dense") showMeaning(report.query, report.meaning);
+      else if (report.method === "rerank" && report.meaning.reread) showReread(report.query, report.bestTitle, report.meaning.reread);
       else showBoth(report.query, report.bestTitle, report.meaning);
       return;
     }

@@ -60,6 +60,28 @@ function dropUnusedRuntime(): Plugin {
   };
 }
 
+/**
+ * The reranker's ranks, one character per question, are only needed once the visitor has loaded the
+ * second model ("Show one it misses" with Reread in use). They are taken out of the results the first
+ * view bundles and served as a module of their own, which the reranker's chunk imports.
+ */
+function rerankRanksOnRequest(): Plugin {
+  const virtual = "virtual:rerank-ranks";
+  const ranks = (): string => (JSON.parse(readFileSync("results/results.json", "utf8")) as Results).rerank.ranks;
+  return {
+    name: "rerank-ranks-on-request",
+    enforce: "pre",
+    resolveId: (id) => (id === virtual ? `\0${virtual}` : null),
+    load: (id) => (id === `\0${virtual}` ? `export default ${JSON.stringify(ranks())};` : null),
+    transform(code, id) {
+      if (!id.endsWith("/results/results.json")) return null;
+      const results = JSON.parse(code) as { rerank: Partial<Results["rerank"]> };
+      delete results.rerank.ranks;
+      return { code: JSON.stringify(results), map: null };
+    },
+  };
+}
+
 /** Preloads the display face, the largest text on first view. The file name is hashed, so it is found in the bundle. */
 function preloadDisplayFont(): Plugin {
   return {
@@ -84,7 +106,7 @@ function preloadDisplayFont(): Plugin {
 export default defineConfig({
   base,
   define: { __RUNTIME_BYTES__: String(runtimeBytes), __RUNTIME_WIRE_BYTES__: String(runtimeWireBytes) },
-  plugins: [resultsInHtml(), packedVectorsMatchResults(), dropUnusedRuntime(), preloadDisplayFont()],
+  plugins: [resultsInHtml(), packedVectorsMatchResults(), rerankRanksOnRequest(), dropUnusedRuntime(), preloadDisplayFont()],
   build: {
     target: "es2023",
     assetsInlineLimit: 0,

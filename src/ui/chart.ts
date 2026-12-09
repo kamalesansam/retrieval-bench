@@ -13,8 +13,8 @@ export interface Series {
   curve: readonly number[];
 }
 
-/** One class per line, in the order of the series: solid, dashed, dotted. */
-const STROKES = ["line", "line line-dash", "line line-dot"];
+/** One class per line, in the order of the series: solid, dashed, dotted, dash and dot. */
+const STROKES = ["line", "line line-dash", "line line-dot", "line line-dashdot"];
 
 const stroke = (i: number): string => STROKES[i % STROKES.length]!;
 
@@ -29,7 +29,7 @@ export function lineSample(i: number): SVGSVGElement {
  * Line chart of recall@k, one line per method, drawn at the given pixel width so text keeps
  * its real size on a phone. The y axis starts at the nearest tenth below the lowest value so
  * the shapes are readable; ticks are labelled. Line style tells the methods apart, never a
- * colour: solid, dashed, dotted, named in the legend under the chart. Three curves run too
+ * colour: solid, dashed, dotted, dash and dot, named in the legend under the chart. Four curves run too
  * close on a phone for a name on each line.
  * The exact values are in the table above the chart and in the description for screen readers.
  */
