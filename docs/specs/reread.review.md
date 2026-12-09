@@ -87,3 +87,105 @@ PASS. The voice is still Cormorant Garamond 600 and is unchanged. The new parts 
 - In one run, a weights request held by Playwright and then aborted after about 10 s left the button at "Reread, slow". A refused request and corrupt weights both failed correctly, so this looks like a Playwright routing artifact rather than a page fault. Worth one manual check with a dropped connection.
 - The table and the paragraphs say "Reranked" while the switch says "Reread". The spec chose this on purpose; noted only for consistency.
 - At 360 px the chart legend puts "Reranked" alone on a second line. It is readable and nothing overflows.
+
+## Round 2, 2026-12-09
+
+Reviewer: a fresh agent, not the builder and not the round 1 reviewer. Branch `3-reread-in-browser` (pull request 36), commit 5d3ec2e, on the built page at http://localhost:4173/retrieval-bench/ (the served `main-CjE5eRu8.js` carries the new `top 20` column, so `dist/` matches the commit). Tested with my own Python Playwright scripts in Chromium. Both real models were downloaded from huggingface.co in every run. The probe `reread.py` was read and not used. The screenshots in `docs/specs/screenshots/reread-*.jpg` were opened before any code.
+
+What was tested: 360, 375, 390, 414, 430, 768, 1024 and 1280 px. Rest, a real load sampled through every label, keyboard only from the search box, a second Enter during the load, "slow" (weights held 9.5 s), a refused request, corrupt weights, a slow load that then fails, retry, offline after load, empty box, a question with no matching words, typing with Reread in use, Enter, "Try a test question", "Show one it misses" three times, all four methods in turn, the metrics disclosure at every width, and the network before the press.
+
+### Checklist
+
+**A. Design**
+- A1. PASS. The fix commit adds one CSS comment and changes header text only. No rule from 1 to 45 is broken anywhere in `git diff main...3-reread-in-browser`: no gradient, shadow, blur, new colour, icon, emoji, em dash, italic, pill or loader.
+- A2. PASS. The chart strokes resolve to `--fg` and `--quiet`. The only new CSS values are `--s2` and a `stroke-dasharray`.
+- A3. PASS. Fonts in use at 360 px are Cormorant Garamond 600 and Plex Sans 400 and 600 only, with nothing under 12 px (the smallest is 12.25 px, the subscript in log2, which predates this branch). The table cells and the status line set `tabular-nums`. The button's percentage measures the same width for "11%", "44%" and "88%" (96.1 px each), because Plex Sans digits are tabular by default.
+- A4. PASS. The two proof paragraphs on the page read 87.3%, 75.6%, 5,810, 86.0% and 73.3%, 23 MB, 91 MB, 2.6%, 213 ms and "Apple M3 Pro". These match `rerank.metrics` recall@1 0.8732, `methods.hybrid` 0.7564, `split.reportQuestions` 5810, `rerank.heldOut` 0.8596, `hybrid.heldOut` 0.7329, `rerankQ8.model.bytes` 23,143,499, `rerank.model.bytes` 90,992,115, `rerankQ8.moved` 278 of 10,570, and `rerankQ8.latency` 213 ms on "Apple M3 Pro". The Reranked column reads 0.873, 0.973, 0.983, 0.987, 0.917 and 0.934, which matches `rerank.metrics` when rounded. The model name now sits in that paragraph, as the spec says.
+- A5. PASS. The list is the real merged top 20, reordered by the real 8-bit model. Test question 2,596 is "ranked 4" with `.is-right` on its row (count 1). For "who founded the university", step 4 reads "Best match: University of Chicago. It was first before the second read too."
+
+**B. Phone first**
+- B1. PASS. `reread-390.jpg`, `reread-1280.jpg`, and loading, metrics, rest and steps at both widths, are all re-shot on this commit.
+- B2. PASS. At 360 px there is no sideways scroll at rest, while loading, when ready, when failed or with the metrics open: `scrollWidth - innerWidth` is 0, and the table is 328 px in a 328 px box. No visible control on the page is under 44 by 44 px ("Both" is 44 by 44).
+- B3. PASS. The new links are https (pull request 36, huggingface.co). Nothing uses `localStorage`.
+- B4. PASS. No viewport units were added and nothing animates.
+
+**C. Performance**
+- C1. PASS. The first-view `main` script is 22,331 bytes gzipped, 1 byte more than in round 1 and still within 2 KB of `main`. The reranker code is only in `reranker-*.js` (2,278 bytes gzipped), which arrived on the press.
+- C2. PASS (does not apply). The branch adds no image.
+- C3. PASS. Nothing new moves.
+- C4. PASS. The builder's runs in `daily-build/log/2026-12-09/lighthouse/pr36-run1..3.json` are mobile, on this page, at 05:52Z (commit 322b362): 96, 100 and 100. The changes since then are header text and a comment inside a closed disclosure, and the first-view script grew by 1 byte. Not re-run, as briefed.
+
+**D. Motion and states**
+- D1. PASS. Everything is visible at rest. The fourth button stays hidden until search by meaning is ready.
+- D2. PASS. There is no motion to reduce.
+- D3. PASS. Every state in the spec's table was reached and reads as written:
+  - Empty: "Type a question. Try a test question".
+  - No matching words ("zzqx vvbn"): five rows, the steps filled in, "Scores from -11.3 to -8.8."
+  - Offline after load: the reread runs (2,388 ms).
+  - Refused weights, from Both: the sentence, the rest label, Both still in use, and the question, the list and the geometry unchanged. A retry succeeds.
+  - Corrupt weights, from Meaning: the same, with Meaning kept.
+  - "Reread, slow" at 9.5 s, and Keywords still ranks meanwhile.
+  - A failure while ranking was checked from the code only (`failReread`). See the Noted list.
+- D4. PASS. The fourth button is a `.textbtn` with the existing states. Nothing else gained a hover state.
+
+**E. Quality gates**
+- E1. PASS. Round 1's fix item 2 is done. DESIGN.md now records four buttons with the `--s2` gap and why (measured: 3.5 px to spare at 360, against "3 px" in the text), the fourth button's five labels, `aria-disabled` and the hidden ", loading" and ", starting", the second read's four steps, and the dash and dot line `10 4 1 4` (the CSS matches). `npm test` passes 122 of 122 and `tsc --noEmit` is clean.
+- E2. FAIL. Round 1's fix item 1 is only partly addressed, and what is left is justified with a claim that measures false.
+  - Fixed: no line is "v2", "6-v2" or "ms-" at any width. The Reranked header is "Reranked / top 20" everywhere. At 768, 1024 and 1280 px "all-MiniLM-L6-v2" stays whole. At 1280 px Dense is 154 px and Hybrid 72 px, so the figures no longer crowd together. The header row is 103 px at 360 and 390 px, down from 142.
+  - Not met: at 360, 375 and 390 px the Dense header still breaks at two hyphens ("all- / MiniLM- / L6-v2", four lines with "Dense"). Round 1 asked for one chosen break.
+  - The comment added to `src/styles/app.css` says a name breaks "on a phone, never from 430 px up". The commit message says "no header has to break at 430 px and up". At 414 and 430 px Dense breaks as "all-MiniLM- / L6-v2".
+  - Neither DESIGN.md nor the spec records the rule for model names in that header.
+  - The re-shoot at 360 px that round 1 asked for is missing (there is no `reread-metrics-360.jpg`).
+  - Measured for the fix: one break does not fit 360 px with the other columns as they are. With "all-" breakable and the rest non-breaking, the table needs 345 px in a 328 px box. With only "MiniLM-L6-v2" kept whole, it needs 361 px. So the two breaks may be the right answer at 360 px, but then they have to be stated truthfully.
+- E3. PASS. Tabbing from the search box reaches "Reread, 23 MB" in five presses, with a 2 px `rgb(255, 214, 10)` solid outline at a 2 px offset on `:focus-visible`. Focus and the visible ring held for the whole real load, 0 samples off. The accessible name went "Reread, 23 MB", then "Reread , loading" (disabled), then "Reread" (pressed). A second Enter mid-load sent no new weights request (2 before, 2 after). Focus stayed on the button after the load and after a failure.
+- E4. PASS. Nothing writes data. Fetches go to huggingface.co at the pinned revision `a09144355adeed5f58c8ed011d209bf8ee5a1fec`.
+
+**F. Done means**
+- F1. PASS. All 10 acceptance criteria below pass.
+- F2. PASS. No TODOs, placeholders, lorem ipsum or commented-out code. The one inaccurate comment is graded under E2.
+
+### Acceptance criteria
+
+1. PASS. No breach of rules 1 to 45, and no new colour, family or weight (A1 to A3).
+2. PASS. Over the CDP network log, nothing matched `ms-marco` or `reranker-` before the press. This held after page load, after search by meaning was ready, and after switching all three methods, "Try a test question", "Show one it misses", opening the metrics and an Enter search.
+3. PASS. The press transferred 23,361,739 bytes: the weights at 23,156,921, `tokenizer.json` at 198,260, two config files and the 2,619-byte chunk. That rounds to 23 MB, which is what the button says.
+4. PASS. The switch holds one 44 px line at 360, 390, 430, 768, 1024 and 1280 px with each label put in: "23 MB", "99%", "slow", "100%" and ready. At 360 and 1280 px, through real loads, the row, the status line and the list kept their exact top and height in every sample. The same held after the slow and the failed states.
+5. PASS. The status reads "Ranked 2,067 paragraphs both ways and reread the top 20 in 3805 ms." For a test question it adds the test-question sentence. The right paragraph is marked.
+6. PASS. "These steps show the merged ranking read a second time." Only `steps-rerank` is shown. It shows real scores ("Scores from -8.2 to 7.7.") and real positions.
+7. PASS. The table, the curve and the legend ("BM25, Dense, Hybrid, Reranked") come from `results.rerank`. The paragraph numbers match (A4).
+8. PASS. Every state in the spec's table was reached and reads as written (D3), apart from a failure while ranking, which was checked from the code only.
+9. PASS. See E3.
+10. PASS. See B2.
+
+Also checked:
+- Typing with Reread in use: the old list stays on screen, and the reread starts about 440 ms after the last key is observed, which matches the 500 ms of quiet.
+- Enter starts the search at once (status 2,787 ms, list replaced at 2,790 ms after the last key).
+- "Show one it misses" three times gave questions 671, 4,571 and 1,504. Their full-precision codes in `rerank.ranks` are "0", "c" and "0", all misses, and Reread stayed in use.
+
+### Told apart
+
+PASS. Beside the five sketches on `looks/board.png` (the pale green Caslon form, the buff Baskerville sheet, the salmon news-serif chart, the bone and bordeaux didone book, and the ivory flared-Roman slip), this is still the only charcoal hero with a yellow accent and a display Garamond. The change adds one text button and a header word.
+
+### Refined
+
+PASS. The voice is still Cormorant Garamond 600. The new parts are Plex Sans text buttons, a dash and dot hairline, and a lighter table header than in round 1. Nothing is heavy, condensed or blocky.
+
+### Verdict: FAIL
+
+34 of 35 lines pass, and 1 fails (E2).
+
+1. **Metrics table header (E2).** Make the stated rule true and record it.
+   - Either change the comment in `src/styles/app.css` (and the line in the spec's Decisions) to what happens: Dense's name breaks at its hyphens below 768 px, once at 414 to 430 px and twice at 360 to 390 px. Add why: one break does not fit 360 px, since the table then needs 345 px in a 328 px box.
+   - Or change the layout so that the comment holds: whole from 430 px, one break below.
+   - Either way, add the rule for model names in the metrics header to DESIGN.md's component list.
+   - Add `reread-metrics-360.jpg`.
+
+### Noted, not failed
+
+- Round 1's stuck "Reread, slow" after an abort is explained. transformers.js retries the weights request once after a failure, and the earlier test held that retry. With the first request held 9.5 s and then reset, and the retry refused, the page fails correctly: the sentence shows and the button is back at "Reread, 23 MB". Two requests were seen.
+- The accessible name while loading is still "Reread , loading", with a space before the comma (round 1 note, not changed).
+- The status line still prints four-digit times without a separator ("in 3805 ms") while every other number has one (round 1 note).
+- The `#reread` button does not set `tabular-nums`, though DESIGN.md says the meaning row's percentage is in tabular digits. Plex Sans digits are tabular by default, so nothing visible changes. Setting it would match the documented pattern.
+- A reread blocks the page's one thread for 2.4 to 5.6 s on this Mac, and keys typed meanwhile land only afterwards. This is within the spec (workers are out of scope), but it is the slowest moment on the page.
+- When a second-model load finishes, Reread becomes the method in use even if the visitor picked another method during the load. The spec asks for this, but it can surprise someone who switched away.
+- A failure while ranking still could not be forced from outside the page, so it was checked from the code only.

@@ -497,7 +497,7 @@ tbody th {
   white-space: nowrap;
 }
 
-/* A model's name may break at its hyphens when the column has no room: on a phone, never from 430 px up. */
+/* A model's name may break at its hyphens when its column has no room. Measured: twice at 360 to 390 px (one break needs 345 px of a 328 px box), once at 414 to 430 px, never from 768 px up. */
 #scores .settings .name {
   white-space: normal;
 }

@@ -26,7 +26,7 @@ function columns(results: Results): Column[] {
   return [...methods, { label: "Reranked", settings: [`top ${rerank.depth}`], metrics: rerank.metrics }];
 }
 
-/** One setting. A model's name may break at its hyphens, which it does only on a phone, where four columns share 328 px. */
+/** One setting. A model's name may break at its hyphens when its column has no room (see `#scores .settings .name` in app.css). */
 function settingSpan(text: string): HTMLSpanElement {
   return make("span", text.includes("-") ? "name" : undefined, text);
 }

@@ -43,7 +43,7 @@ Measured contrast:
 
 - **Focus ring.** `outline: 2px solid var(--accent); outline-offset: 2px` on `:focus-visible`. On light bands a 2 px `--dark` ring is drawn by `::before` inside the accent outline. No `box-shadow`.
 - **Primary buttons sit on dark bands only**, where the accent has 11.46:1 against the ground.
-- **Charts and marks** use `--fg` and `--quiet` only. A second series is told apart by line style and a direct label, never by a new colour. The recall curve's four lines are solid (BM25), dashed 6 5 (Dense), dotted 1 5 (Hybrid) and dash and dot 10 4 1 4 (Reranked), each named in the legend under the chart.
+- **Charts and marks** use `--fg` and `--quiet` only. A second series is told apart by line style and a direct label, never by a new colour. In the metrics table each method's settings sit under its name, every setting kept whole except a model's name, which may break at its hyphens when its column has no room: twice at 360 to 390 px ("all- / MiniLM- / L6-v2", since one break needs 345 px of a 328 px box), once at 414 to 430 px, and never from 768 px up. The Reranked column names only "top 20"; the paragraph under the table names its model. The recall curve's four lines are solid (BM25), dashed 6 5 (Dense), dotted 1 5 (Hybrid) and dash and dot 10 4 1 4 (Reranked), each named in the legend under the chart.
 - No campaign colours. No `color-scheme: dark`.
 
 ## 3. Typography
