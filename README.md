@@ -1,6 +1,6 @@
 # retrieval-bench
 
-Measures how well different retrievers find the right passage for a RAG system, on the SQuAD v1.1 dev set, with the same search running live in the browser. Today it scores three retrievers: a BM25 baseline written from scratch, dense retrieval with a small embedding model, and a hybrid that merges the two rankings. A cross-encoder that reorders Hybrid's top 20 is measured in the eval; in the browser it follows in the open issues.
+Measures how well different retrievers find the right passage for a RAG system, on the SQuAD v1.1 dev set, with the same search running live in the browser. It scores three retrievers and a reranker: a BM25 baseline written from scratch, dense retrieval with a small embedding model, a hybrid that merges the two rankings, and a cross-encoder that rereads Hybrid's top 20. All four run in the browser as well as in the eval, from the same code.
 
 **Live demo:** https://kamalesansam.github.io/retrieval-bench/
 
@@ -74,6 +74,8 @@ The fusion constant, each value scored on the tuning part with the top 100 of ea
 
 The usual default is 60, from the paper that introduced the method, where many rankings of similar quality were merged. Here there are two rankings and one is clearly stronger at the top, so a small `k`, which lets the head of each list count for more, does better. The eval fails if the grid stops picking the constants in the code (`DEFAULT_PARAMS`, `RRF_K`).
 
+Rereading Hybrid's top 20 with a cross-encoder lifts recall@1 from 0.756 to 0.873; see "Reranking the top 20".
+
 Read these as numbers for this corpus. The 2,067 passages come from only 48 articles, so a question's article title words narrow the search a lot. Open-domain retrieval over all of Wikipedia is much harder: the DPR paper (Karpukhin et al., 2020, Table 2) reports BM25 top-20 accuracy of 68.8% on SQuAD in that setting.
 
 ## How it works
@@ -94,13 +96,12 @@ flowchart LR
 - **Tokeniser.** Unicode NFKD, combining marks removed, lowercased, a possessive 's dropped, split on anything that is not a letter or digit, then Lucene's 33 English stopwords removed. No stemming yet: it would change the numbers, and choosing it on the dev set would be tuning on the test data. Question words such as "what" stay; IDF already discounts them. This leaves 22,950 distinct terms and 85 tokens per passage on average.
 - **BM25.** Lucene's form of IDF, `ln(1 + (N - df + 0.5) / (df + 0.5))`, which never goes negative. Each distinct query term counts once. `k1 0.9` and `b 0.75` were picked on the tuning part (see Results); the Anserini defaults, `k1 0.9` and `b 0.4`, are still scored as a reference. Ties break on passage id, so runs are deterministic.
 - **Dense retrieval.** `Xenova/all-MiniLM-L6-v2`, a 6-layer sentence embedding model, run in Node through Transformers.js (`@huggingface/transformers`) on ONNX Runtime. Token vectors are mean-pooled and scaled to length 1, so a dot product is the cosine similarity. The search is exact: all 2,067 passages are scored for every question, with no approximate index, so the index adds no error of its own. Passages go in as the same text BM25 sees, with no title added. Nine passages are longer than the model's 512 tokens and are cut there.
-- **Hybrid retrieval.** Reciprocal rank fusion (Cormack, Clarke and Büttcher, 2009): a passage scores `1 / (k + rank)` in each list that has it, and the sums are sorted. Only ranks go in, so a BM25 score and a cosine similarity never have to share a scale. The top 100 of each ranking are merged, a fixed depth that was not tuned. The live search in the browser is still BM25 alone until the embedding model runs there (#2).
+- **Hybrid retrieval.** Reciprocal rank fusion (Cormack, Clarke and Büttcher, 2009): a passage scores `1 / (k + rank)` in each list that has it, and the sums are sorted. Only ranks go in, so a BM25 score and a cosine similarity never have to share a scale. The top 100 of each ranking are merged, a fixed depth that was not tuned. The page merges the same way once search by meaning is loaded ([#30](https://github.com/kamalesansam/retrieval-bench/pull/30)).
 - **Full precision, not the 8-bit model.** The model also ships as a 23 MB 8-bit build, which is the natural pick for a browser. The first version of this eval used it, and CI refused the result: see "Reproducing the dense numbers". The eval now runs the model at full precision (90 MB).
 - **One text per call.** A batch is padded to its longest text, which makes a vector depend on what else was in its batch. Each text is embedded alone, so a vector depends only on its own text, and that is also what a browser does with one question. The whole run takes under a minute.
 - **Pinned model.** The model revision is a commit hash of its Hugging Face repository (`scripts/source.ts`), and it is written into `results/results.json` beside the scores.
 - **Metrics.** Written generally for sets of relevant passages with binary relevance. The corpus builder marks every paragraph with identical text as relevant, so an exact duplicate never counts as a miss (SQuAD v1.1 dev has none today).
 - **One code path.** The eval and the demo import the same `src/core` modules, so the browser ranks exactly as the reported numbers were measured.
-- **Why Transformers.js.** It runs the same ONNX model in Node for the eval and in the browser for the demo, so the project stays in one language with no Python service to host.
 - **Numbers in the page.** The build fills the figures in the HTML from `results/results.json` and fails if a claim written in words stops being true (`src/site-tokens.ts`).
 - **Budget.** The demo ships about 21 KB of script and about 70 KB of fonts (gzipped where it applies) and loads the 580 KB passage file once. The 260 KB question file loads only when you ask for a test question, and the language model with everything it needs (28 MB, see "What the page runs") only when you press the button that names that size.
 
@@ -225,9 +226,18 @@ It is slow in a browser. In Chromium on an Apple M3 Pro one reread of 20 paragra
 
 The metrics table and the recall curve on the page show the reranker at full precision, as they show the other methods. The page's own spec and review: [`docs/specs/reread.md`](docs/specs/reread.md) and [`docs/specs/reread.review.md`](docs/specs/reread.review.md).
 
+## Why these tools
+
+- **TypeScript, strict, on Node 26.** The eval and the page share one set of modules in `src/core`, so the browser ranks exactly as the reported numbers were measured. Node 26 runs the TypeScript scripts directly, with no build step for the eval.
+- **Transformers.js.** It runs the same ONNX model in Node for the eval and in the browser for the demo, so the project stays in one language with no Python service to host, and a visitor's question is embedded on their own machine.
+- **BM25 written by hand, not a search library.** Each rule of the tokeniser and the scorer is a line that can be tested and undone, and the ablation table above measures what the rules are worth.
+- **Exact vector search, no approximate index.** 2,067 passages are few enough to score every one, so the dense numbers carry no error from an index.
+- **Vite and Vitest.** One config builds the page and runs the tests; the build step is also where the figures in the page are filled from the results file and checked.
+- **GitHub Actions and Pages.** CI rebuilds the corpus, re-embeds every text and fails if the results file does not reproduce; Pages serves the page with no server to run.
+
 ## Design
 
-The demo follows [`DESIGN.md`](DESIGN.md): two neutrals and one accent, two type families, one spacing scale, a short list of things that move. The page was built from a written spec, [`docs/specs/pitch-page.md`](docs/specs/pitch-page.md), and graded by a separate review, [`docs/specs/pitch-page.review.md`](docs/specs/pitch-page.review.md). Search by meaning in the browser has its own spec and review: [`docs/specs/meaning-search.md`](docs/specs/meaning-search.md) and [`docs/specs/meaning-search.review.md`](docs/specs/meaning-search.review.md).
+The demo follows [`DESIGN.md`](DESIGN.md): two neutrals and one accent, two type families, one spacing scale, a short list of things that move. The page was built from a written spec, [`docs/specs/pitch-page.md`](docs/specs/pitch-page.md), and graded by a separate review, [`docs/specs/pitch-page.review.md`](docs/specs/pitch-page.review.md). Search by meaning in the browser has its own spec and review: [`docs/specs/meaning-search.md`](docs/specs/meaning-search.md) and [`docs/specs/meaning-search.review.md`](docs/specs/meaning-search.review.md), and so does the second read: [`docs/specs/reread.md`](docs/specs/reread.md) and [`docs/specs/reread.review.md`](docs/specs/reread.review.md).
 
 ## Run it locally
 
@@ -256,7 +266,11 @@ Needs Node 26, the current LTS (`nvm use` reads `.nvmrc`). Node runs the TypeScr
 
 ## What is next
 
-1. [#4](https://github.com/kamalesansam/retrieval-bench/issues/4) Failure analysis of the questions every method misses.
-2. [#6](https://github.com/kamalesansam/retrieval-bench/issues/6) Embedding precision study: float32, int8 and binary vectors.
+Shipped, in order: BM25 and the results table ([#9](https://github.com/kamalesansam/retrieval-bench/pull/9)), the pitch page ([#12](https://github.com/kamalesansam/retrieval-bench/pull/12)), Hybrid retrieval with every setting tuned on half the articles ([#25](https://github.com/kamalesansam/retrieval-bench/pull/25)), search by meaning in the browser ([#21](https://github.com/kamalesansam/retrieval-bench/pull/21), [#27](https://github.com/kamalesansam/retrieval-bench/pull/27), [#29](https://github.com/kamalesansam/retrieval-bench/pull/29), [#30](https://github.com/kamalesansam/retrieval-bench/pull/30)), and cross-encoder reranking of the top 20, measured in the eval ([#33](https://github.com/kamalesansam/retrieval-bench/pull/33), [#35](https://github.com/kamalesansam/retrieval-bench/pull/35)) and run in the page ([#36](https://github.com/kamalesansam/retrieval-bench/pull/36)).
 
-Shipped: [#3](https://github.com/kamalesansam/retrieval-bench/issues/3) cross-encoder reranking of the top 20 with per-query latency, measured in the eval ([#33](https://github.com/kamalesansam/retrieval-bench/pull/33), [#35](https://github.com/kamalesansam/retrieval-bench/pull/35)) and run in the page ([#36](https://github.com/kamalesansam/retrieval-bench/pull/36)).
+Not reached, and open:
+
+1. [#4](https://github.com/kamalesansam/retrieval-bench/issues/4) Failure analysis of the questions every method misses, now including the reranker.
+2. [#6](https://github.com/kamalesansam/retrieval-bench/issues/6) Embedding precision study: float32, int8 and binary vectors. One packing, the one the page ships, is already measured in "What the page runs".
+
+The reviews of the page also left notes that did not fail a line, each with its measurement: [#13](https://github.com/kamalesansam/retrieval-bench/issues/13), [#24](https://github.com/kamalesansam/retrieval-bench/issues/24), [#31](https://github.com/kamalesansam/retrieval-bench/issues/31) and [#37](https://github.com/kamalesansam/retrieval-bench/issues/37).
