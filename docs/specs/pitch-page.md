@@ -75,8 +75,8 @@ The featured question is test question 3,854, "Who was the first person in space
 2. "Search by meaning". "A language model matches a question to a paragraph even when they share no words. It runs in your browser." Shipped. Links to pull request 30.
 3. "Both at once". "Keyword and meaning rankings merged into one list, scored on every test question." Shipped. Links to pull request 25.
 4. "A second read". "A stronger model re-reads the top twenty and reorders them." Next. Issue 3.
-5. "Where it fails". "The questions every method misses, grouped by cause." Planned. Issue 4.
-6. "Smaller vectors". "How much accuracy is lost when the embeddings are stored in less space." Planned. Issue 6.
+5. "Where it fails". "The questions every method misses, grouped by cause." Next. Issue 4.
+6. "Smaller vectors". "How much accuracy is lost when the embeddings are stored in less space." Next. Issue 6.
 
 "The source, the tests and the results file are public." Primary button: "Open the source on GitHub". Text link: "Read the case study".
 
